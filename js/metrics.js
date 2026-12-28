@@ -1,7 +1,9 @@
 import { RULES, cost, buildGraph, dijkstra } from './graph.js';
 
 // Child localities that the dataset notes place (or may place) inside a broader figure.
-export const NESTED = { 'Global City': 'Virar West', Waliv: 'Vasai East', Sativali: 'Vasai East', 'Vasai Road W': 'Vasai West', 'Ramdev Park': 'Mira Road E' };
+export const NESTED = { 'Global City': 'Virar West', Waliv: 'Vasai East', Sativali: 'Vasai East', 'Vasai Road W': 'Vasai West', 'Ramdev Park': 'Mira Road E',
+  Agashi: 'Virar West', Bolinj: 'Virar West', Chandansar: 'Virar East', Nirmal: 'Nalasopara West', 'Morya Nagar': 'Nalasopara West',
+  'Evershine City': 'Vasai East', 'Shastri Nagar': 'Vasai West', 'Geeta Nagar': 'Bhayandar West', Kashimira: 'Mira Road East' };
 // Weights: a parent keeps only the remainder after its children, so nobody is counted twice.
 export function weights(names, pop) {
   const out = pop.slice();

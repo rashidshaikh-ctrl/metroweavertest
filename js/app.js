@@ -43,7 +43,7 @@ const city = await fetch('data/city-data.json').then(r => { if (!r.ok) throw new
 const home = city.locations.map(l => toKm(l.position.latitude, l.position.longitude));
 const state = app.state = {
   names: city.locations.map(l => l.name), pop: city.locations.map(l => l.population.value),
-  popNote: city.locations.map(l => `${l.population.is_estimate ? 'est.' : 'census'} ${l.population.year}`), home, pos: home.slice(), barriers: buildBarriers(city), rivers: [], budget: 80, lines: [[], [], []]
+  popNote: city.locations.map(l => `${l.population.is_estimate ? 'est.' : 'census'} ${l.population.year ?? '(year not stated)'}`), home, pos: home.slice(), barriers: buildBarriers(city), rivers: [], budget: 80, lines: [[], [], []]
 };
 
 app.redraw = () => draw($('map'), state, app.view, { route: app.tab === 'route' ? app.route : null });

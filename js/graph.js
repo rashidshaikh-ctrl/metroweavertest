@@ -15,7 +15,7 @@ function hull(points) {
 
 // The data gives short sample points per locality; join them into barrier shapes.
 export function buildBarriers(city) {
-  const raw = city.locations.flatMap(l => l.barriers);
+  const raw = [...city.locations.flatMap(l => l.barriers || []), ...(city.barriers || [])];
   const pts = list => list.flatMap(b => b.barrier_points.map(p => toKm(p.lat, p.lng)));
   const bands = (points, pick) => { // one point per 1.5 km north-south band
     const out = {};
@@ -32,17 +32,18 @@ export function buildBarriers(city) {
   const creek = byX(water.filter(vasai));
   const river = byX(water.filter(p => p[1] <= north));
   const forest = name => {
-    const p = pts(raw.filter(b => b.type === 'protected_area' && b.name.includes(name)));
-    return { type: 'protected_area', name, points: hull([...p, ...p.map(q => [q[0] + 3, q[1]])]) };
+    const p = pts(raw.filter(x => x.type === 'protected_area' && x.name.includes(name)));
+    return { type: 'protected_area', name, points: p.length ? hull([...p, ...p.map(q => [q[0] + 3, q[1]])]) : [] };
   };
+  // A barrier with no data is left out, so a file without barriers still loads.
   return [
-    { type: 'river', name: 'Vaitarna River', points: [...river, [river.at(-1)[0] + 12, river.at(-1)[1] + 0.6]] },
-    { type: 'creek', name: 'Vasai Creek', points: [[creek[0][0] - 5, creek[0][1]], ...creek, [creek.at(-1)[0] + 7, creek.at(-1)[1] - 0.8]] },
+    { type: 'river', name: 'Vaitarna River', points: river.length ? [...river, [river.at(-1)[0] + 12, river.at(-1)[1] + 0.6]] : [] },
+    { type: 'creek', name: 'Vasai Creek', points: creek.length ? [[creek[0][0] - 5, creek[0][1]], ...creek, [creek.at(-1)[0] + 7, creek.at(-1)[1] - 0.8]] : [] },
     { type: 'coast', name: 'Arabian Sea', points: coast },
-    { type: 'railway', name: 'Western Railway', points: bands(pts(raw.filter(b => b.type === 'railway')), average) },
-    { type: 'highway', name: 'NH-48', points: bands(pts(raw.filter(b => b.type === 'highway')), average) },
+    { type: 'railway', name: 'Western Railway', points: bands(pts(raw.filter(x => x.type === 'railway')), average) },
+    { type: 'highway', name: 'NH-48', points: bands(pts(raw.filter(x => x.type === 'highway')), average) },
     forest('Tungareshwar'), forest('Sanjay')
-  ];
+  ].filter(x => x.points.length > 1);
 }
 
 const hits = (a, b, line) => line.some((p, i) => i && cross(a, b, line[i - 1], p));
