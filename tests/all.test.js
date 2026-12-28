@@ -16,7 +16,7 @@ test('24 entries, none inside a protected area', () => {
   assert.deepEqual(state.names.filter((_, i) => areas.some(a => inside(home[i], a.points))), []);
 });
 test('nested populations are counted once', () => {
-  const sum = a => a.reduce((x, y) => x + y, 0), child = sum(Object.keys(NESTED).map(n => state.pop[state.names.indexOf(n)]));
+  const sum = a => a.reduce((x, y) => x + y, 0), child = sum(Object.keys(NESTED).filter(n => state.names.includes(n) && state.names.includes(NESTED[n])).map(n => state.pop[state.names.indexOf(n)]));
   assert.equal(sum(weights(state.names, state.pop)), sum(state.pop) - child);
 });
 test('Dijkstra takes the shorter way', () => {
