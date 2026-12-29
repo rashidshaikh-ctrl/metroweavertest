@@ -21,7 +21,8 @@ export function draw(canvas, state, view, opts = {}) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
   g.lineCap = g.lineJoin = 'round';
-  const P = p => [p[0] * view.k + view.x, p[1] * view.k + view.y];
+  const kx = view.k * view.sx;
+  const P = p => [p[0] * kx + view.x, p[1] * view.k + view.y];
   const trace = (pts, smooth) => {
     const q = pts.map(P);
     g.beginPath(); g.moveTo(...q[0]);
@@ -97,13 +98,14 @@ export function draw(canvas, state, view, opts = {}) {
     label(r.name, [(r.points[2] || r.points[0])[0], (r.points[2] || r.points[0])[1] + (r.type === 'river' ? 0.9 : 1.2)], color('--watertext'));
   });
   find('protected_area').forEach(f => {
-    if (small || f.points.length < 3) return;
+    if (small || w < 600 || f.points.length < 3) return;
     const n = f.points.length - 1, [x, y] = P([0, 1].map(i => f.points.slice(1).reduce((s, p) => s + p[i], 0) / n));
-    g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = color('--card'); g.fillStyle = color('--foresttext');
-    (f.name === 'Sanjay' ? ['Sanjay Gandhi', 'National Park'] : ['Tungareshwar', 'Wildlife Sanctuary']).forEach((t, i) => { g.strokeText(t, x, y + i * 15); g.fillText(t, x, y + i * 15); });
+    const tx = Math.min(x, w - 110); // keep the park name on the map
+    g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = color('--card'); g.fillStyle = color('--foresttext');
+    (f.name === 'Sanjay' ? ['Sanjay Gandhi', 'National Park'] : ['Tungareshwar', 'Wildlife Sanctuary']).forEach((t, i) => { g.strokeText(t, tx, y + i * 15); g.fillText(t, tx, y + i * 15); });
   });
-  if (!small) { // town names beside their neighbourhoods
-    g.font = '700 15px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = color('--muted');
+  if (!small && w >= 600) { // town names beside their neighbourhoods
+    g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = color('--muted');
     for (const [town, match] of [['VIRAR', /^Virar/], ['NALASOPARA', /^Nalasopara/], ['VASAI', /^Vasai/], ['NAIGAON', /^Naigaon/], ['BHAYANDAR', /^Bhayandar/], ['MIRA ROAD', /^Mira/]]) {
       const own = state.home.filter((_, i) => match.test(state.names[i]));
       if (!own.length) continue;
@@ -129,7 +131,7 @@ export function draw(canvas, state, view, opts = {}) {
     t.bridges.forEach(([x, y]) => {
       const gap = ([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y); };
       const [a, b] = t.pts.slice(1).map((p, n) => [t.pts[n], p]).sort((m, n) => gap(m) - gap(n))[0];
-      spans.push([P([x, y])[0] + off, P([x, y])[1] + off, Math.atan2(b[1] - a[1], b[0] - a[0]), LINE_COLORS[l]]);
+      spans.push([P([x, y])[0] + off, P([x, y])[1] + off, Math.atan2(b[1] - a[1], (b[0] - a[0]) * view.sx)]);
     });
     g.restore();
   }));
@@ -149,18 +151,16 @@ export function draw(canvas, state, view, opts = {}) {
   }
 
   // bridge symbol: a deck carrying the line, with flared parapets
-  spans.forEach(([x, y, angle, c]) => {
+  spans.forEach(([x, y, angle]) => {
     g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
-    g.fillStyle = color('--card'); g.fillRect(-11, -6, 22, 12);
-    g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.moveTo(-11, 0); g.lineTo(11, 0); g.stroke();
-    g.strokeStyle = color('--ink'); g.lineWidth = 2.5;
-    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(-14, d * 10); g.lineTo(-9, d * 6.5); g.lineTo(9, d * 6.5); g.lineTo(14, d * 10); g.stroke(); }
+    g.strokeStyle = color('--ink'); g.lineWidth = 1.5;
+    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(-6, d * 6); g.lineTo(-4, d * 4); g.lineTo(4, d * 4); g.lineTo(6, d * 6); g.stroke(); }
     g.restore();
   });
   if (!small) { // scale bar and north arrow
-    const km = [0.5, 1, 2, 5, 10, 20].find(d => d * view.k >= 60) || 20, len = km * view.k, x = w - 20 - len, y = h - 20;
-    g.strokeStyle = g.fillStyle = color('--ink'); g.lineWidth = 2; g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + len, y); g.lineTo(x + len, y - 5); g.stroke(); g.fillText(km + ' km', x + len / 2, y - 7);
+    const km = [0.5, 1, 2, 5, 10, 20].find(d => d * kx >= 60) || 20, len = km * kx, x = w - 20 - len, y = h - 20;
+    g.strokeStyle = g.fillStyle = color('--ink'); g.lineWidth = 2; g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + len, y); g.lineTo(x + len, y - 5); g.stroke(); g.fillText(km + ' km east–west', x + len / 2, y - 7);
     g.beginPath(); g.moveTo(w - 26, y - 62); g.lineTo(w - 19, y - 42); g.lineTo(w - 26, y - 47); g.lineTo(w - 33, y - 42); g.fill(); g.fillText('N', w - 26, y - 66);
   }
 
@@ -196,20 +196,22 @@ export function fit(canvas, points) {
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]), pad = 45;
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys) - 2.5, Math.max(...ys) + 1.5];
   const k = Math.min((canvas.clientWidth - 2 * pad) / (x1 - x0), (canvas.clientHeight - 2 * pad) / (y1 - y0));
-  return { k, x: canvas.clientWidth / 2 - k * (x0 + x1) / 2, y: canvas.clientHeight / 2 - k * (y0 + y1) / 2 };
+  // widen only: fill spare side room, never more than 2.2 times
+  const sx = Math.max(1, Math.min(2.2, (canvas.clientWidth - 2 * pad - 190) / ((x1 - x0) * k)));
+  return { k, sx, x: canvas.clientWidth / 2 - k * sx * (x0 + x1) / 2, y: canvas.clientHeight / 2 - k * (y0 + y1) / 2 };
 }
 
 export function control(canvas, app) {
   let drag = null;
   let pinch = null; // two-finger gesture in progress
   const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const world = ([x, y]) => [(x - app.view.x) / app.view.k, (y - app.view.y) / app.view.k];
+  const world = ([x, y]) => [(x - app.view.x) / (app.view.k * app.view.sx), (y - app.view.y) / app.view.k];
   canvas.onpointerdown = e => {
     if (!e.isPrimary || pinch) return;
     canvas.setPointerCapture(e.pointerId);
     app.snapshot();
     const screen = at(e), p = world(screen);
-    const gaps = app.state.pos.map(q => dist(p, q) * app.view.k), near = Math.min(...gaps);
+    const gaps = app.state.pos.map(q => Math.hypot((p[0] - q[0]) * app.view.sx, p[1] - q[1]) * app.view.k), near = Math.min(...gaps);
     const s = near < (e.pointerType === 'touch' ? 18 : 12) ? gaps.indexOf(near) : -1;
     if (app.mode === 'river') { drag = { river: [p] }; app.state.rivers.push(drag.river); if (app.state.rivers.length > 50) app.state.rivers.shift(); }
     else if (app.mode === 'draw' && s >= 0) drag = { tap: s, start: screen };
@@ -236,7 +238,7 @@ export function control(canvas, app) {
   app.zoom = (f, [x, y] = [canvas.clientWidth / 2, canvas.clientHeight / 2]) => {
     const v = app.view;
     f = Math.min(200, Math.max(3, v.k * f)) / v.k; // keep the zoom within useful limits
-    app.view = { k: v.k * f, x: x - (x - v.x) * f, y: y - (y - v.y) * f };
+    app.view = { k: v.k * f, sx: v.sx, x: x - (x - v.x) * f, y: y - (y - v.y) * f };
     app.redraw();
   };
   // Pinch zoom uses touch events, which phone browsers report reliably for two fingers.
