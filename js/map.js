@@ -41,25 +41,76 @@ export function draw(canvas, state, view, opts = {}) {
   const find = type => state.barriers.filter(b => b.type === type);
   const [coast] = find('coast'), first = coast?.points[0], last = coast?.points.at(-1);
 
-  // sea, forests, then roads, railway and water
-  if (coast) {
-  trace([[-60, -30], [first[0], -30], ...coast.points, [last[0], 60], [-60, 60]]);
-  g.fillStyle = color('--water'); g.fill();
-  label('Arabian Sea', [0.3, 17], color('--watertext'));
-  }
+  // map context, all from real coordinates or the dataset: lat/lng grid and population circles
+  const W = 13 * size, waters = [...find('river'), ...find('creek')];
+  const coastX = y => { // where the coastline sits at this north-south position
+    const p = coast.points, i = p.findIndex((q, n) => n && (p[n - 1][1] - y) * (q[1] - y) <= 0);
+    if (i < 0) return (Math.abs(y - first[1]) < Math.abs(y - last[1]) ? first : last)[0];
+    return p[i - 1][0] + (p[i][0] - p[i - 1][0]) * (y - p[i - 1][1]) / ((p[i][1] - p[i - 1][1]) || 1);
+  };
+  // rivers are drawn all the way into the sea (display only: the barrier data is unchanged)
+  const flows = waters.filter(r => r.points.length).map(r => {
+    if (!coast) return { ...r, line: r.points };
+    const y = r.points[0][1], x = coastX(y);
+    return { ...r, mouth: [x, y], line: [[x - 0.5, y], [x + 1.5, y], ...r.points.filter(p => p[0] > x + 2)] };
+  });
+  const funnel = m => { // estuary that widens into the sea
+    const [x, y] = P(m), h = W / 2, L = 46 * size, f = 16 * size;
+    g.beginPath(); g.moveTo(x + L, y - h); g.quadraticCurveTo(x + 8, y - h, x - 4, y - h - f);
+    g.lineTo(x - 4, y + h + f); g.quadraticCurveTo(x + 8, y + h, x + L, y + h);
+  };
+  // all shore outlines first, then all water on top, so the joins disappear
+  if (coast) stroke(coast.points, color('--shore'), 4);
+  flows.forEach(r => { stroke(r.line, color('--shore'), 17, [], true); if (r.mouth) { funnel(r.mouth); g.strokeStyle = color('--shore'); g.lineWidth = 4 * size; g.stroke(); } });
+  g.fillStyle = color('--water');
+  if (coast) { trace([[-60, -30], [first[0], -30], ...coast.points, [last[0], 60], [-60, 60]]); g.fill(); }
+  flows.forEach(r => { if (r.mouth) { funnel(r.mouth); g.fill(); } stroke(r.line, color('--water'), 13, [], true); });
+
+  g.lineWidth = 1; g.strokeStyle = color('--grid'); g.fillStyle = color('--muted'); g.font = '10px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  for (let lng = 72.65; lng <= 73.051; lng += 0.05) { const [x] = P([(lng - 72.73) * 104.8, 0]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); if (!small) g.fillText(lng.toFixed(2) + '° E', x + 4, 11); }
+  for (let lat = 19.15; lat <= 19.601; lat += 0.05) { const [, y] = P([0, (19.5 - lat) * 111]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); if (!small) g.fillText(lat.toFixed(2) + '° N', 4, y - 4); }
+  state.home.forEach((p, i) => { // circle area follows population
+    g.beginPath(); g.arc(...P(p), Math.sqrt(state.pop[i] / 434000) * 2 * view.k, 0, 7); g.fillStyle = color('--halo'); g.fill();
+  });
   find('protected_area').forEach(f => {
-    trace(f.points); g.fillStyle = color('--forest'); g.fill();
-    stroke(f.points, color('--forestedge'), 1.5);
-    const mid = [0, 1].map(i => f.points.slice(1).reduce((s, p) => s + p[i], 0) / (f.points.length - 1));
-    label(f.name === 'Sanjay' ? 'National Park' : 'Sanctuary', mid, color('--foresttext'));
+    if (f.points.length < 3) return;
+    const q = f.points.slice(0, -1), mid = (a, b) => P([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    const shape = () => { g.beginPath(); g.moveTo(...mid(q.at(-1), q[0])); q.forEach((p, i) => g.quadraticCurveTo(...P(p), ...mid(p, q[(i + 1) % q.length]))); g.closePath(); };
+    shape(); g.fillStyle = color('--forest'); g.fill();
+    g.save(); g.clip(); // tree symbols
+    const xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+    g.fillStyle = color('--tree');
+    for (let row = 0, y = Math.min(...ys); y < Math.max(...ys); y += 1.1, row++)
+      for (let x = Math.min(...xs) + (row % 2) * 0.6; x < Math.max(...xs); x += 1.2) {
+        const [a, b] = P([x, y]), r = 0.28 * view.k;
+        g.beginPath(); g.moveTo(a, b - r); g.lineTo(a + r * 0.75, b + r * 0.55); g.lineTo(a - r * 0.75, b + r * 0.55); g.fill();
+      }
+    g.restore();
+    shape(); g.strokeStyle = color('--forestedge'); g.lineWidth = 2 * size; g.stroke();
   });
   localRoads(state).forEach(l => stroke(l, color('--street'), 2));
   find('highway').forEach(r => { stroke(r.points, color('--roadedge'), 7, [], true); stroke(r.points, color('--road'), 4, [], true); label('NH-48', [(r.points[2] || r.points[0])[0] + 1.3, (r.points[2] || r.points[0])[1]], color('--roadedge')); });
   find('railway').forEach(r => { stroke(r.points, color('--rail'), 5, [], true); stroke(r.points, color('--map'), 2.5, [8, 8], true); });
-  [...find('river'), ...find('creek')].forEach(r => {
-    stroke(r.points, color('--shore'), 17, [], true); stroke(r.points, color('--water'), 13, [], true);
+  // crossing order: water again, above the roads
+  flows.forEach(r => {
+    stroke(r.line, color('--water'), 13, [], true);
     label(r.name, [(r.points[2] || r.points[0])[0], (r.points[2] || r.points[0])[1] + (r.type === 'river' ? 0.9 : 1.2)], color('--watertext'));
   });
+  find('protected_area').forEach(f => {
+    if (small || f.points.length < 3) return;
+    const n = f.points.length - 1, [x, y] = P([0, 1].map(i => f.points.slice(1).reduce((s, p) => s + p[i], 0) / n));
+    g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = color('--card'); g.fillStyle = color('--foresttext');
+    (f.name === 'Sanjay' ? ['Sanjay Gandhi', 'National Park'] : ['Tungareshwar', 'Wildlife Sanctuary']).forEach((t, i) => { g.strokeText(t, x, y + i * 15); g.fillText(t, x, y + i * 15); });
+  });
+  if (!small) { // town names beside their neighbourhoods
+    g.font = '700 15px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = color('--muted');
+    for (const [town, match] of [['VIRAR', /^Virar/], ['NALASOPARA', /^Nalasopara/], ['VASAI', /^Vasai/], ['NAIGAON', /^Naigaon/], ['BHAYANDAR', /^Bhayandar/], ['MIRA ROAD', /^Mira/]]) {
+      const own = state.home.filter((_, i) => match.test(state.names[i]));
+      if (!own.length) continue;
+      const y = own.reduce((a, p) => a + p[1], 0) / own.length; // left of every neighbourhood at this height
+      g.fillText(town, P([Math.min(...state.home.filter(p => Math.abs(p[1] - y) < 2.5).map(p => p[0]), ...own.map(p => p[0])), 0])[0] - 55, P([0, y])[1]);
+    }
+  }
   state.rivers.forEach(r => { if (r.length > 1) { stroke(r, color('--shore'), 13, [], true); stroke(r, color('--newriver'), 8, [], true); } });
 
   const spans = []; // bridge positions on screen
@@ -68,9 +119,18 @@ export function draw(canvas, state, view, opts = {}) {
   state.lines.forEach((line, l) => line.forEach((s, i) => {
     if (!i) return;
     const t = rides(line[i - 1], s), off = (l - 1) * 3 * size;
+    const fresh = opts.prev && !opts.prev[l].some((x, n, a) => n && ((x === s && a[n - 1] === line[i - 1]) || (x === line[i - 1] && a[n - 1] === s)));
+    if (fresh && opts.t < 1) { // newly chosen link: draw it part of the way
+      const [a, b] = [state.pos[line[i - 1]], state.pos[s]];
+      stroke([a, [a[0] + (b[0] - a[0]) * opts.t, a[1] + (b[1] - a[1]) * opts.t]], LINE_COLORS[l], 6); return;
+    }
     g.save(); g.translate(off, off);
     stroke(t.pts, LINE_COLORS[l], 5);
-    t.bridges.forEach(([x, y]) => spans.push([P([x, y])[0] + off, P([x, y])[1] + off]));
+    t.bridges.forEach(([x, y]) => {
+      const gap = ([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y); };
+      const [a, b] = t.pts.slice(1).map((p, n) => [t.pts[n], p]).sort((m, n) => gap(m) - gap(n))[0];
+      spans.push([P([x, y])[0] + off, P([x, y])[1] + off, Math.atan2(b[1] - a[1], b[0] - a[0]), LINE_COLORS[l]]);
+    });
     g.restore();
   }));
 
@@ -80,16 +140,29 @@ export function draw(canvas, state, view, opts = {}) {
     if (!path.length) stroke([A, B], color('--route'), 4, [3, 8]);
     else {
       const ride = path.flatMap((n, i) => i && n.l === path[i - 1].l ? rides(path[i - 1].s, n.s).pts : [state.pos[n.s]]);
-      stroke(ride, color('--route'), 11); stroke(ride, color('--glow'), 6, [10, 7]);
+      stroke(ride, color('--route'), 11);
+      g.globalAlpha = opts.pulse ?? 1; stroke(ride, color('--blink'), 7); g.globalAlpha = 1;
       stroke([A, state.pos[path[0].s]], color('--route'), 3, [2, 6]);
       stroke([state.pos[path.at(-1).s], B], color('--route'), 3, [2, 6]);
     }
     [[A, 'A'], [B, 'B']].forEach(([p, t]) => { const [x, y] = P(p); g.fillStyle = color('--route'); g.beginPath(); g.arc(x + 13, y + 11, 9, 0, 7); g.fill(); g.fillStyle = color('--card'); g.font = '700 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 13, y + 11); });
   }
 
-  // bridges go on top, so the highlighted trip does not hide them
-  g.fillStyle = color('--card'); g.strokeStyle = color('--ink'); g.lineWidth = 2;
-  spans.forEach(([x, y]) => { const r = 6 * size; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.strokeRect(x - r, y - r, 2 * r, 2 * r); });
+  // bridge symbol: a deck carrying the line, with flared parapets
+  spans.forEach(([x, y, angle, c]) => {
+    g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
+    g.fillStyle = color('--card'); g.fillRect(-11, -6, 22, 12);
+    g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.moveTo(-11, 0); g.lineTo(11, 0); g.stroke();
+    g.strokeStyle = color('--ink'); g.lineWidth = 2.5;
+    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(-14, d * 10); g.lineTo(-9, d * 6.5); g.lineTo(9, d * 6.5); g.lineTo(14, d * 10); g.stroke(); }
+    g.restore();
+  });
+  if (!small) { // scale bar and north arrow
+    const km = [0.5, 1, 2, 5, 10, 20].find(d => d * view.k >= 60) || 20, len = km * view.k, x = w - 20 - len, y = h - 20;
+    g.strokeStyle = g.fillStyle = color('--ink'); g.lineWidth = 2; g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + len, y); g.lineTo(x + len, y - 5); g.stroke(); g.fillText(km + ' km', x + len / 2, y - 7);
+    g.beginPath(); g.moveTo(w - 26, y - 62); g.lineTo(w - 19, y - 42); g.lineTo(w - 26, y - 47); g.lineTo(w - 33, y - 42); g.fill(); g.fillText('N', w - 26, y - 66);
+  }
 
   const onLine = new Set(state.lines.flat()), boxes = [];
   state.pos.forEach((p, i) => {

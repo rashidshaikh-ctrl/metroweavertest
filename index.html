@@ -16,7 +16,12 @@
     <nav>
       <button data-tab="map">Map</button><button data-tab="design">Design</button><button data-tab="metrics">Metrics</button><button data-tab="route">Route</button><button data-tab="compare">Compare</button>
     </nav>
-    <div class="tools"><button id="install" class="primary" hidden>Install app</button><button id="theme">Light / Dark</button></div>
+    <div class="tools"><button id="install" class="primary" hidden>Install app</button><button id="theme" role="switch" aria-label="Dark mode" title="Light / dark mode">
+      <svg viewBox="0 0 164 84" width="80" height="41" aria-hidden="true">
+        <g class="light"><rect width="164" height="84" rx="42" fill="#B3B3B3"/><circle cx="42" cy="42" r="25" fill="#fff"/>
+          <circle cx="122" cy="42" r="8" fill="#fff"/><path d="M122 25v5M122 54v5M105 42h5M134 42h5M110 30l4 4M130 50l4 4M110 54l4-4M130 34l4-4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+        <g class="night"><rect width="164" height="84" rx="42" fill="#333"/><path d="M40 28a15 15 0 1 0 15 20 12 12 0 0 1-15-20z" fill="#fff"/><circle cx="122" cy="42" r="25" fill="#fff"/></g>
+      </svg></button></div>
   </header>
   <main>
     <div class="card mapbox">
@@ -27,7 +32,7 @@
           <li class="l1">Line 1</li><li class="l2">Line 2</li><li class="l3">Line 3</li>
           <li class="dot">Station</li><li class="dot lone">Not on a line</li><li class="bridge">Bridge</li>
           <li class="w">River / sea</li><li class="f">Protected forest</li><li class="h">Highway</li>
-          <li class="r">Railway</li><li class="s">Local link (illustrative)</li><li class="t">Selected trip</li>
+          <li class="r">Railway</li><li class="s">Local link (illustrative)</li><li class="pop">Circle: population size</li><li class="t">Selected trip</li>
         </ul></details>
       </div>
       <div id="compareView" class="pair" hidden>

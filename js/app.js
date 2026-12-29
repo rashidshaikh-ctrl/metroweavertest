@@ -47,7 +47,32 @@ const state = app.state = {
   popNote: city.locations.map(l => `${l.population.is_estimate ? 'est.' : 'census'} ${l.population.year ?? '(year not stated)'}`), home, pos: home.slice(), barriers: buildBarriers(city), rivers: [], budget: 80, lines: [[], [], []]
 };
 
-app.redraw = () => draw($('map'), state, app.view, { route: app.tab === 'route' ? app.route : null });
+app.redraw = () => draw($('map'), app.preview ? { ...state, lines: app.preview.lines } : state, app.view,
+  { route: app.tab === 'route' && !app.preview ? app.route : null, prev: app.preview?.prev, t: app.preview?.t, pulse: app.pulse });
+// The chosen route blinks slowly (2 s cycle); it stays solid if the device asks for reduced motion.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let lastBlink = 0;
+requestAnimationFrame(function blink(now) {
+  requestAnimationFrame(blink);
+  if (app.tab !== 'route' || still.matches || now - lastBlink < 60) return;
+  lastBlink = now; app.pulse = 0.6 + 0.4 * Math.cos(now * Math.PI / 1000); app.redraw();
+});
+// Replays the designer's steps one after another, growing each new link.
+function replay(steps, finish) {
+  let prev = [[], [], []], lines = null, start = 0;
+  requestAnimationFrame(function frame(now) {
+    if (!lines || now - start >= 130) {
+      if (lines) prev = lines;
+      if (!steps.queue.length) {
+        if (steps.done) { app.preview = null; return finish(); }
+        lines = null; return requestAnimationFrame(frame);
+      }
+      lines = steps.queue.shift(); start = now;
+    }
+    app.preview = { lines, prev, t: Math.min(1, (now - start) / 110) };
+    app.redraw(); requestAnimationFrame(frame);
+  });
+}
 app.snapshot = () => { app.before = app.m; };
 let queued = 0;
 app.changed = () => { queued ||= requestAnimationFrame(update); }; // at most once per frame
@@ -102,6 +127,8 @@ function setTab(tab) {
   document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === tab));
   document.querySelectorAll('[data-panel]').forEach(x => x.hidden = x.dataset.panel !== tab);
   $('mapView').hidden = tab === 'compare'; $('compareView').hidden = tab !== 'compare';
+  document.querySelector('.mapbox').classList.toggle('comparing', tab === 'compare');
+  $('theme').setAttribute('aria-checked', document.body.classList.contains('dark'));
   if (tab !== 'design') setMode('move');
   tab === 'compare' ? compare() : app.redraw();
 }
@@ -115,13 +142,26 @@ $('design').onclick = () => {
   $('design').disabled = true; $('design').textContent = 'Designing…';
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   const sent = JSON.stringify([state.pos, state.rivers, state.budget, state.lines]);
-  const done = text => { worker.terminate(); $('design').disabled = false; $('design').textContent = 'Auto-design 3 lines'; if (text) $('status').textContent = text; };
+  const steps = { queue: [], done: false };
+  let playing = false;
+  const done = text => { worker.terminate(); app.preview = null; steps.queue = []; steps.done = true; app.redraw(); $('design').disabled = false; $('design').textContent = 'Auto-design 3 lines'; if (text) $('status').textContent = text; };
   worker.onerror = () => done('The designer could not run in this browser.');
   worker.onmessage = ({ data }) => {
     if (data.text) { $('status').textContent = data.text + '…'; return; }
     if (data.error) return done(data.error);
+    if (data.step) {
+      steps.queue.push(data.step);
+      if (!playing) { playing = true; replay(steps, finish); }
+      return;
+    }
+    result = data.lines; steps.done = true;
+    if (!playing) finish();
+  };
+  let result;
+  const finish = () => {
+    if (!result) return; // failed: already reported
     if (sent !== JSON.stringify([state.pos, state.rivers, state.budget, state.lines])) return done('You edited the map while designing, so the result was discarded.');
-    done(); app.snapshot(); state.lines = data.lines; app.kind = 'auto'; setTab('design'); app.changed();
+    done(); app.snapshot(); state.lines = result; app.kind = 'auto'; setTab('design'); app.changed();
   };
   worker.postMessage(state);
 };
@@ -133,7 +173,7 @@ $('zoomOut').onclick = () => app.zoom(0.8);
 $('fit').onclick = () => { app.view = fit($('map'), state.pos); app.redraw(); };
 $('theme').onclick = () => {
   const dark = document.body.classList.toggle('dark');
-  store.set('mw-dark', dark); app.redraw(); compare();
+  store.set('mw-dark', dark); $('theme').setAttribute('aria-checked', dark); app.redraw(); compare();
 };
 
 // Saved layouts keep their own lines, stations, rivers and budget.

@@ -27,6 +27,7 @@ export function design(state, progress = () => {}) {
     }
     if (!pick) throw new Error('Budget too small for three lines.');
     ({ next: lines, m: now } = pick);
+    progress(null, lines);
   }
   const grow = () => {
     for (;;) {
@@ -43,6 +44,7 @@ export function design(state, progress = () => {}) {
       }));
       if (!pick) return;
       ({ next: lines, m: now } = pick);
+      progress(null, lines);
     }
   };
   progress('Growing lines'); grow();
@@ -55,6 +57,7 @@ export function design(state, progress = () => {}) {
       now = run(lines);
       if (now.used <= state.budget) grow();
       if (!connected(lines) || now.used > state.budget || now.score >= before.now.score - 0.01) ({ lines, now } = before);
+      progress(null, lines);
     }
   }
   return lines;

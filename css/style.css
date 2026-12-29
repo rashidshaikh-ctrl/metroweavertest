@@ -84,3 +84,20 @@ option { background: var(--raised); color: var(--ink); }
 .win, .bad { color: #C2410C; }
 body.dark .win, body.dark .bad { color: var(--accent); }
 @media (max-width: 900px) { .mapbox { height: 50vh; min-height: 300px; } }
+
+/* Map context colours; water is solid so overlapping shapes merge cleanly */
+body { --water: #CFE2FD; --shore: #8FC0FC; --forest: #D3F3DF; --forestedge: #3FB96D; --tree: #7FD6A0; --grid: #22222212; --halo: #F9731622; --blink: #E11D8F; }
+body.dark { --water: #293D55; --shore: #4A77AA; --forest: #213D2C; --tree: #2F6B47; --grid: #F5F5F512; }
+.legend .t::before { background: var(--blink); }
+.legend .bridge::before { width: 18px; height: 5px; margin: 0 8px 0 0; border: 0; border-block: 2px solid var(--ink); border-radius: 0; }
+.legend .pop::before { width: 12px; height: 12px; margin: 0 11px 0 3px; border-radius: 50%; background: var(--halo); border: 1px solid var(--accent); }
+footer { font-size: 15px; font-weight: 600; line-height: 1.6; } footer p { color: var(--ink); }
+#theme { padding: 0; border: 0; background: none; border-radius: 99px; min-height: 0; display: flex; align-items: center; }
+#theme svg { display: block; } #theme .night, body.dark #theme .light { display: none; } body.dark #theme .night { display: inline; }
+.tools { align-items: center; }
+@media (max-width: 900px) {
+  .mapbox.comparing { height: auto; min-height: 0; overflow: visible; }
+  .comparing .pair { position: static; display: block; height: auto; overflow: visible; }
+  .comparing .pair label { display: block; margin-bottom: 14px; }
+  .comparing .pair canvas { display: block; height: 60vh; min-height: 320px; margin-top: 6px; }
+}
