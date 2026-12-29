@@ -39,12 +39,14 @@ export function draw(canvas, state, view, opts = {}) {
     g.fillStyle = c; g.fillText(text, ...P(p));
   };
   const find = type => state.barriers.filter(b => b.type === type);
-  const [coast] = find('coast'), first = coast.points[0], last = coast.points.at(-1);
+  const [coast] = find('coast'), first = coast?.points[0], last = coast?.points.at(-1);
 
   // sea, forests, then roads, railway and water
+  if (coast) {
   trace([[-60, -30], [first[0], -30], ...coast.points, [last[0], 60], [-60, 60]]);
   g.fillStyle = color('--water'); g.fill();
   label('Arabian Sea', [0.3, 17], color('--watertext'));
+  }
   find('protected_area').forEach(f => {
     trace(f.points); g.fillStyle = color('--forest'); g.fill();
     stroke(f.points, color('--forestedge'), 1.5);
@@ -52,11 +54,11 @@ export function draw(canvas, state, view, opts = {}) {
     label(f.name === 'Sanjay' ? 'National Park' : 'Sanctuary', mid, color('--foresttext'));
   });
   localRoads(state).forEach(l => stroke(l, color('--street'), 2));
-  find('highway').forEach(r => { stroke(r.points, color('--roadedge'), 7, [], true); stroke(r.points, color('--road'), 4, [], true); label('NH-48', [r.points[2][0] + 1.3, r.points[2][1]], color('--roadedge')); });
+  find('highway').forEach(r => { stroke(r.points, color('--roadedge'), 7, [], true); stroke(r.points, color('--road'), 4, [], true); label('NH-48', [(r.points[2] || r.points[0])[0] + 1.3, (r.points[2] || r.points[0])[1]], color('--roadedge')); });
   find('railway').forEach(r => { stroke(r.points, color('--rail'), 5, [], true); stroke(r.points, color('--map'), 2.5, [8, 8], true); });
   [...find('river'), ...find('creek')].forEach(r => {
     stroke(r.points, color('--shore'), 17, [], true); stroke(r.points, color('--water'), 13, [], true);
-    label(r.name, [r.points[2][0], r.points[2][1] + (r.type === 'river' ? 0.9 : 1.2)], color('--watertext'));
+    label(r.name, [(r.points[2] || r.points[0])[0], (r.points[2] || r.points[0])[1] + (r.type === 'river' ? 0.9 : 1.2)], color('--watertext'));
   });
   state.rivers.forEach(r => { if (r.length > 1) { stroke(r, color('--shore'), 13, [], true); stroke(r, color('--newriver'), 8, [], true); } });
 
@@ -119,7 +121,7 @@ export function draw(canvas, state, view, opts = {}) {
 
 export function fit(canvas, points) {
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]), pad = 45;
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys) - 2.5, Math.max(...ys)];
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys) - 2.5, Math.max(...ys) + 1.5];
   const k = Math.min((canvas.clientWidth - 2 * pad) / (x1 - x0), (canvas.clientHeight - 2 * pad) / (y1 - y0));
   return { k, x: canvas.clientWidth / 2 - k * (x0 + x1) / 2, y: canvas.clientHeight / 2 - k * (y0 + y1) / 2 };
 }
@@ -134,8 +136,9 @@ export function control(canvas, app) {
     canvas.setPointerCapture(e.pointerId);
     app.snapshot();
     const screen = at(e), p = world(screen);
-    const s = app.state.pos.findIndex(q => dist(p, q) * app.view.k < 12);
-    if (app.mode === 'river') { drag = { river: [p] }; app.state.rivers.push(drag.river); }
+    const gaps = app.state.pos.map(q => dist(p, q) * app.view.k), near = Math.min(...gaps);
+    const s = near < (e.pointerType === 'touch' ? 18 : 12) ? gaps.indexOf(near) : -1;
+    if (app.mode === 'river') { drag = { river: [p] }; app.state.rivers.push(drag.river); if (app.state.rivers.length > 50) app.state.rivers.shift(); }
     else if (app.mode === 'draw' && s >= 0) drag = { tap: s, start: screen };
     else if (app.mode === 'move' && s >= 0) drag = { s, from: app.state.pos[s] };
     else drag = { pan: screen };
@@ -147,7 +150,7 @@ export function control(canvas, app) {
       if (dist(screen, drag.start) > 10) drag = { pan: screen };
       return;
     }
-    if (drag.river) { if (dist(p, drag.river.at(-1)) > 0.3) { drag.river.push(p); app.changed(); } }
+    if (drag.river) { if (dist(p, drag.river.at(-1)) > 0.3 && drag.river.length < 500) { drag.river.push(p); app.changed(); } }
     else if (drag.pan) { app.view.x += screen[0] - drag.pan[0]; app.view.y += screen[1] - drag.pan[1]; drag.pan = screen; app.redraw(); }
     else if (!app.blocked(p)) { app.state.pos[drag.s] = p; app.changed(); }
   };

@@ -10,16 +10,17 @@ const store = {
   get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
+const uid = () => crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 const app = { mode: 'move', kind: 'hand', layouts: [] };
 const point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
-const valid = l => l && typeof l.name === 'string' && Number.isFinite(l.budget) && Array.isArray(l.pos) && l.pos.length === 24 && l.pos.every(point)
-  && Array.isArray(l.lines) && l.lines.length === 3 && l.lines.every(x => Array.isArray(x) && x.every(s => Number.isInteger(s) && s >= 0 && s < 24))
-  && Array.isArray(l.rivers) && l.rivers.every(r => Array.isArray(r) && r.every(point));
+const valid = l => l && typeof l.name === 'string' && l.name.length <= 80 && Number.isFinite(l.budget) && Array.isArray(l.pos) && l.pos.length === 24 && l.pos.every(point)
+  && Array.isArray(l.lines) && l.lines.length === 3 && l.lines.every(x => Array.isArray(x) && x.length <= 24 && x.every(s => Number.isInteger(s) && s >= 0 && s < 24))
+  && Array.isArray(l.rivers) && l.rivers.length <= 50 && l.rivers.every(r => Array.isArray(r) && r.length <= 500 && r.every(point));
 const saved = store.get('mw-layouts');
 app.layouts = Array.isArray(saved) ? saved.filter(valid) : [];
-app.layouts.forEach(l => l.id ||= crypto.randomUUID());
+app.layouts.forEach(l => l.id ||= uid());
 let owner = store.get('mw-owner'); // identifies this device, so it can delete its own layouts
-if (typeof owner !== 'string') store.set('mw-owner', owner = crypto.randomUUID());
+if (typeof owner !== 'string') store.set('mw-owner', owner = uid());
 document.body.classList.toggle('dark', !!store.get('mw-dark'));
 
 const note = text => { $('sync').textContent = text; };
@@ -73,7 +74,7 @@ function update() {
   $('score').textContent = m.score.toFixed(1);
   $('status').textContent = (m.used > state.budget ? 'Over budget. ' : '') + `Recalculated and redrawn in ${ms.toFixed(1)} ms`;
   const steps = r.path.filter((n, i) => i && n.l !== r.path[i - 1].l).map(n => `change to Line ${n.l + 1} at ${state.names[n.s]}`);
-  $('route').textContent = r.path.length
+  $('route').textContent = app.route.from === app.route.to ? 'Pick two different places.' : r.path.length
     ? `${r.time.toFixed(0)} min, ${r.changes} change(s). Board Line ${r.path[0].l + 1} at ${state.names[r.path[0].s]}; ${steps.concat('leave at ' + state.names[r.path.at(-1).s]).join('; ')}. By road: ${r.road.toFixed(0)} min.`
     : `${r.time.toFixed(0)} min by road, 0 changes. The metro is not faster for this trip.`;
 };
@@ -110,6 +111,7 @@ $('drawOwn').onclick = () => { setTab('design'); setMode('draw'); };
 $('budget').oninput = e => { app.snapshot(); state.budget = +e.target.value; $('budgetValue').textContent = state.budget; app.changed(); };
 // The designer runs only when this button is pressed.
 $('design').onclick = () => {
+  if (app.kind !== 'auto' && state.lines.some(l => l.length) && !confirm('Replace your lines with a new design?')) return;
   $('design').disabled = true; $('design').textContent = 'Designing…';
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   const sent = JSON.stringify([state.pos, state.rivers, state.budget, state.lines]);
@@ -123,7 +125,7 @@ $('design').onclick = () => {
   };
   worker.postMessage(state);
 };
-$('clear').onclick = () => { app.snapshot(); state.lines = [[], [], []]; app.kind = 'hand'; app.changed(); };
+$('clear').onclick = () => { if (!confirm('Clear all three lines?')) return; app.snapshot(); state.lines = [[], [], []]; app.kind = 'hand'; app.changed(); };
 $('undoRiver').onclick = () => { app.snapshot(); state.rivers.pop(); app.changed(); };
 $('reset').onclick = () => { app.snapshot(); state.pos = state.home.slice(); app.changed(); };
 $('zoomIn').onclick = () => app.zoom(1.25);
@@ -156,16 +158,17 @@ function compare() {
   });
   if (two[0].l === two[1].l && app.layouts.length < 2) { $('table').innerHTML = '<tr><td>Save a second layout to compare.</td></tr>'; return; }
   $('table').innerHTML = rows.map(([label, show, key]) => `<tr><th>${label}</th>${two.map((x, i) =>
-    `<td class="${key && key(x.m) < key(two[1 - i].m) - 0.005 ? 'win' : ''}">${show(x.m, x.l)}</td>`).join('')}</tr>`).join('');
+    `<td class="${label.startsWith("Track") && x.m.used > x.l.budget ? "bad" : key && key(x.m) < key(two[1 - i].m) - 0.005 ? 'win' : ''}">${show(x.m, x.l)}${label.startsWith('Track') && x.m.used > x.l.budget ? ' (over budget)' : ''}</td>`).join('')}</tr>`).join('');
 }
 $('save').onclick = () => {
   if (!state.lines.some(l => l.length > 1)) { $('status').textContent = 'Draw or design a line before saving.'; return; }
   $('status').textContent = 'Layout saved. Open Compare to see it.';
   const copy = structuredClone({ lines: state.lines, pos: state.pos, rivers: state.rivers, budget: state.budget });
-  app.layouts.push({ ...copy, id: crypto.randomUUID(), name: `${app.layouts.length + 1}. ${app.kind}, ${state.budget} km` });
+  app.layouts.push({ ...copy, id: uid(), name: `${app.kind}, ${state.budget} km, ${new Date().toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}` });
   if (!store.set('mw-layouts', app.layouts)) $('status').textContent = 'Storage unavailable: layout kept for this visit only.'; $('left').replaceChildren(); $('right').replaceChildren(); listLayouts(); sync();
 };
 $('forget').onclick = async () => {
+  if (!confirm('Delete your saved layouts? This cannot be undone.')) return;
   if (cloud.enabled) {
     try { await cloud.removeMine(owner); } catch { return note('Could not delete while offline. Try again.'); }
   }

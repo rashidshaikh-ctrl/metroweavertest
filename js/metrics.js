@@ -1,9 +1,7 @@
-import { RULES, cost, buildGraph, dijkstra } from './graph.js';
+import { RULES, track, cost, buildGraph, dijkstra } from './graph.js';
 
 // Child localities that the dataset notes place (or may place) inside a broader figure.
-export const NESTED = { 'Global City': 'Virar West', Waliv: 'Vasai East', Sativali: 'Vasai East', 'Vasai Road W': 'Vasai West', 'Ramdev Park': 'Mira Road E',
-  Agashi: 'Virar West', Bolinj: 'Virar West', Chandansar: 'Virar East', Nirmal: 'Nalasopara West', 'Morya Nagar': 'Nalasopara West',
-  'Evershine City': 'Vasai East', 'Shastri Nagar': 'Vasai West', 'Geeta Nagar': 'Bhayandar West', Kashimira: 'Mira Road East' };
+export const NESTED = { 'Global City': 'Virar West', Waliv: 'Vasai East', Sativali: 'Vasai East', 'Vasai Road W': 'Vasai West', 'Ramdev Park': 'Mira Road E' };
 // Weights: a parent keeps only the remainder after its children, so nobody is counted twice.
 export function weights(names, pop) {
   const out = pop.slice();
@@ -20,8 +18,14 @@ function context(state, memo = new Map()) {
     return memo.get(k);
   };
   const toStation = state.home.map(h => state.pos.map(p => km(h, p)));
-  const access = toStation.map(row => row.map(d => Math.min(d <= 1.2 ? Infinity : d / RULES.feederKmh * 60 + 5, d / RULES.walkKmh * 60)));
-  return { graph: buildGraph(state, km), km, toStation, access };
+  const access = toStation.map(row => row.map(d => Math.min(d / RULES.feederKmh * 60 + 5, d / RULES.walkKmh * 60)));
+  const delay = (a, b) => {
+    if (!state.rivers.length) return 0;
+    const k = `d${a},${b}`;
+    if (!memo.has(k)) memo.set(k, RULES.bridgeMin * (track(a, b, state.barriers, state.rivers).slow || 0));
+    return memo.get(k);
+  };
+  return { graph: buildGraph(state, km, delay), km, toStation, access };
 }
 const search = (c, from) => dijkstra(c.graph, c.graph.nodes.map((n, i) => c.graph.open[i] ? c.access[from][n.s] + RULES.wait : Infinity));
 const roadTime = (state, c, a, b) => a === b ? 0 : c.km(state.home[a], state.home[b]) * 1.3 / RULES.busKmh * 60 + 5;

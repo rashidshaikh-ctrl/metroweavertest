@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toKm, dist, buildBarriers, track, dijkstra, inside } from '../js/graph.js';
 import { evaluate, trip, weights, NESTED } from '../js/metrics.js';
-import { design } from '../js/designer.js';
+import { design, connected } from '../js/designer.js';
 
 const city = JSON.parse(readFileSync(new URL('../data/city-data.json', import.meta.url)));
 const home = city.locations.map(l => toKm(l.position.latitude, l.position.longitude));
@@ -45,7 +45,16 @@ test('moving a station changes the metrics', () => {
 for (const budget of [30, 80, 150]) test(`designer: 3 lines within ${budget} km`, () => {
   const s = { ...state, budget }, lines = design(s), m = evaluate({ ...s, lines });
   assert.equal(lines.length, 3);
+  assert.ok(connected(lines));
   assert.ok(lines.every(l => l.length > 1));
   assert.ok(m.used <= budget, `${m.used}`);
   console.log(budget, m.used.toFixed(1), m.score.toFixed(2), m.unserved.length);
+});
+
+test('a drawn river crossing adds time', () => {
+  assert.ok(trip({ ...toy, rivers: [[[5, -30], [5, 30]]] }, 0, 1).time > trip(toy, 0, 1).time);
+});
+test('a longer walk is never a faster trip', () => {
+  const at = d => trip({ ...toy, home: [[0, 0], [d, 0], [d + 20, 0]], pos: [[0, 50], [d, 0], [d + 20, 0]], lines: [[1, 2], [], []] }, 0, 2).time;
+  assert.ok(at(1.21) >= at(1.2));
 });

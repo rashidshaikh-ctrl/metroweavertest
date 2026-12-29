@@ -2,6 +2,12 @@
 import { dist } from './graph.js';
 import { evaluate } from './metrics.js';
 
+export function connected(lines) {
+  const all = lines.filter(l => l.length > 1), seen = new Set(all[0]);
+  all.forEach(() => all.forEach(l => { if (l.some(s => seen.has(s))) l.forEach(s => seen.add(s)); }));
+  return all.every(l => l.every(s => seen.has(s)));
+}
+
 export function design(state, progress = () => {}) {
   const memo = new Map(), run = lines => evaluate({ ...state, lines }, memo);
   const ids = state.pos.map((_, i) => i);
@@ -13,6 +19,7 @@ export function design(state, progress = () => {}) {
     let pick = null;
     for (const [a, b] of links) {
       if (dist(state.pos[a], state.pos[b]) > 8 || used(lines, a, b)) continue;
+      if (l && !lines.flat().includes(a) && !lines.flat().includes(b)) continue;
       const next = lines.map((x, i) => i === l ? [a, b] : x), m = run(next);
       const value = (now.score - m.score) / Math.max(m.used - now.used, 0.5);
       // keep room for the lines still to be started
@@ -47,7 +54,7 @@ export function design(state, progress = () => {}) {
       lines = lines.map((x, i) => i === l ? x.filter(y => y !== s) : x);
       now = run(lines);
       if (now.used <= state.budget) grow();
-      if (now.used > state.budget || now.score >= before.now.score - 0.01) ({ lines, now } = before);
+      if (!connected(lines) || now.used > state.budget || now.score >= before.now.score - 0.01) ({ lines, now } = before);
     }
   }
   return lines;

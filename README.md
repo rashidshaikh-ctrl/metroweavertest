@@ -9,7 +9,8 @@ Demo Video: https://drive.google.com/file/d/1LfyPBR2YOr1Mfah3Ij9nA1vH0Wx3sC55/vi
 
 ## Rules of the model (edit `RULES` in `js/graph.js`)
 - Metro 33 km/h + 0.5 min per stop, 4 min first wait, 6 min per train change.
-- Walk at 4.5 km/h up to 1.2 km, otherwise feeder at 15 km/h + 5 min.
+- Station access: the faster of walking (4.5 km/h) or a feeder (15 km/h + 5 min).
+- Each metro crossing of a drawn river adds 2 min (a model assumption).
 - Direct road trip: 1.3 x distance at 18 km/h + 5 min. A trip uses whichever is faster.
 - Rivers, creek, railway and highway are crossed on marked bridges; distance is the drawn length. Protected areas are routed around.
 - Drawn river: go round an end if it adds under 2 km, otherwise bridge.

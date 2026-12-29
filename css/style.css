@@ -80,3 +80,7 @@ option { background: var(--raised); color: var(--ink); }
 ::selection { background: var(--accent); color: var(--on); }
 
 .tools { display: flex; gap: 8px; white-space: nowrap; }
+
+.win, .bad { color: #C2410C; }
+body.dark .win, body.dark .bad { color: var(--accent); }
+@media (max-width: 900px) { .mapbox { height: 50vh; min-height: 300px; } }
