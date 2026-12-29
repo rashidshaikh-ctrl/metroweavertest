@@ -204,6 +204,7 @@ export function fit(canvas, points) {
 export function control(canvas, app) {
   let drag = null;
   let pinch = null; // two-finger gesture in progress
+  let lastTap = null;
   const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const world = ([x, y]) => [(x - app.view.x) / (app.view.k * app.view.sx), (y - app.view.y) / app.view.k];
   canvas.onpointerdown = e => {
@@ -233,6 +234,17 @@ export function control(canvas, app) {
     if (!e.isPrimary) return;
     if (drag?.tap !== undefined && e.type === 'pointerup') app.toggle(drag.tap);
     if (drag?.river && drag.river.length < 2) { app.state.rivers.pop(); app.changed(); }
+    if (e.type === 'pointerup' && e.pointerType === 'touch' && !pinch && drag?.pan) {
+      const now = performance.now(), pos = at(e);
+      if (lastTap && now - lastTap.time < 300 && dist(pos, lastTap.pos) < 30) {
+        app.zoom(1.5, pos);
+        lastTap = null;
+      } else {
+        lastTap = { time: now, pos };
+      }
+    } else if (e.type === 'pointercancel') {
+      lastTap = null;
+    }
     drag = null;
   };
   app.zoom = (f, [x, y] = [canvas.clientWidth / 2, canvas.clientHeight / 2]) => {

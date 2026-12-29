@@ -165,7 +165,7 @@ $('design').onclick = () => {
   };
   worker.postMessage(state);
 };
-$('clear').onclick = () => { if (!confirm('Clear all three lines?')) return; app.snapshot(); state.lines = [[], [], []]; app.kind = 'hand'; app.changed(); };
+$('clear').onclick = () => { app.snapshot(); state.lines = [[], [], []]; app.kind = 'hand'; app.changed(); };
 $('undoRiver').onclick = () => { app.snapshot(); state.rivers.pop(); app.changed(); };
 $('reset').onclick = () => { app.snapshot(); state.pos = state.home.slice(); app.changed(); };
 $('zoomIn').onclick = () => app.zoom(1.25);
