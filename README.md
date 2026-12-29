@@ -20,3 +20,6 @@ Demo Video: https://drive.google.com/file/d/1LfyPBR2YOr1Mfah3Ij9nA1vH0Wx3sC55/vi
 - Only Arnala's figure is census-based (2011); the rest are 2024 estimates.
 
 Saved layouts are shared: every visitor can see them and add their own. "Delete my saved layouts" removes only those saved from your device. Without setup, or offline, layouts stay in the browser.
+
+## Install as an app
+Open the live site in Google Chrome and press **Install app** (or use the install icon in the address bar). The site also works normally in the browser. After one online visit it opens offline; online layout sharing needs a connection.
