@@ -116,8 +116,8 @@ h1 { display: flex; min-width: 0; }
 #splash .fill { transform-origin: 20px 0; animation: load 3.5s ease-in-out forwards; }
 @font-face { font-family: Poppins; font-weight: 500; font-display: swap; src: url(../fonts/poppins-latin-500-normal.woff2) format('woff2'); }
 @font-face { font-family: Poppins; font-weight: 700; font-display: swap; src: url(../fonts/poppins-latin-700-normal.woff2) format('woff2'); }
-#splash .by { font: 500 12px/1.4 Poppins, system-ui, sans-serif; letter-spacing: .32em; text-transform: uppercase; color: #BDBDBD; text-align: center; margin: 0; padding: 0 16px; }
-#splash .by b { display: block; margin-top: 6px; font-weight: 700; font-size: 26px; letter-spacing: .04em; text-transform: none; color: #FF5700; }
+#splash .by { font: 500 18px/1.4 Poppins, system-ui, sans-serif; white-space: nowrap; color: #fff; text-align: center; margin: 0; padding: 0 12px; }
+#splash .by b { font-weight: 700; color: #FF5700; }
 .credit { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--edge); font: 500 11px/1.7 Poppins, system-ui, sans-serif; color: var(--muted); }
 .credit b { font-weight: 700; color: #C2410C; } body.dark .credit b { color: #FF7A33; }
 @keyframes load { from { transform: scaleX(0); } 85%, to { transform: scaleX(1); } }
