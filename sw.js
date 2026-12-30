@@ -1,5 +1,5 @@
 // Network first, so updates show up straight away; the saved copy is used only when offline.
-const CACHE = 'metroweaver-v2';
+const CACHE = 'metroweaver-v3';
 const FILES = ['./', 'index.html', 'css/style.css', 'data/city-data.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['app', 'cloud', 'cloud-config', 'designer', 'graph', 'install', 'map', 'metrics', 'worker'].map(n => `js/${n}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
