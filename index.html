@@ -18,6 +18,7 @@
       <rect class="fill" x="20" y="10" width="600" height="20" fill="#FF5700"/>
       <circle cx="20" cy="20" r="15" fill="#fff" stroke="#0E0E0E" stroke-width="7"/><circle cx="320" cy="20" r="15" fill="#fff" stroke="#0E0E0E" stroke-width="7"/><circle cx="620" cy="20" r="15" fill="#fff" stroke="#0E0E0E" stroke-width="7"/>
     </svg>
+    <p class="by">Developed by Shaikh Rashid</p>
   </div>
   <script>
     // Loading screen: seen only in the installed app; it leaves once the app is ready.
@@ -26,7 +27,7 @@
       if (getComputedStyle(s).display === 'none') return s.remove();
       const t = Date.now();
       const timer = setInterval(() => {
-        const ready = document.body.dataset.ready && Date.now() - t > 1800;
+        const ready = document.body.dataset.ready && Date.now() - t > 3500;
         if (ready || Date.now() - t > 8000) { clearInterval(timer); s.classList.add('done'); setTimeout(() => s.remove(), 400); }
       }, 100);
     })();
@@ -102,6 +103,7 @@
       <footer><p id="delta"></p><p id="status" role="status"></p><p id="sync"></p></footer>
     </aside>
   </main>
+  <div class="credit">Developed by Shaikh Rashid<br>© 2026 MetroWeaver All rights reserved.</div>
   <script type="module" src="js/app.js"></script>
   <script type="module" src="js/install.js"></script>
 </body>
