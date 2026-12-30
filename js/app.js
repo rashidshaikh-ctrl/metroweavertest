@@ -1,6 +1,6 @@
 // Main controller: loads the JSON and connects the UI to the algorithms.
 import { toKm, buildBarriers } from './graph.js';
-import { evaluate, trip } from './metrics.js';
+import { evaluate, trip, effect } from './metrics.js';
 import { inside } from './graph.js';
 import { draw, fit, control, LINE_COLORS } from './map.js';
 import * as cloud from './cloud.js';
@@ -47,6 +47,34 @@ const state = app.state = {
   popNote: city.locations.map(l => `${l.population.is_estimate ? 'est.' : 'census'} ${l.population.year ?? '(year not stated)'}`), home, pos: home.slice(), barriers: buildBarriers(city), rivers: [], budget: 80, lines: [[], [], []]
 };
 
+// Data sources panel: everything shown here is read from city-data.json.
+function showSources() {
+  const box = $('sourceList'), info = city.metadata || {};
+  const add = (tag, text, parent = box) => { const el = document.createElement(tag); el.textContent = text; parent.append(el); return el; };
+  const list = (title, rows) => { if (!rows.length) return; add('h3', title); const ul = add('ul', ''); rows.forEach(r => add('li', r, ul)); };
+  list('Dataset', [info.title, info.region, info.as_of_date && `As of ${info.as_of_date}`, info.coordinate_system && `Coordinates: ${info.coordinate_system}`].filter(Boolean));
+  list('Census 2011 totals', Object.entries(info.municipal_census_2011_anchors || {}).map(([k, v]) => `${k}: ${v.population?.toLocaleString('en-IN')} people, ${v.area_km2} km²`));
+  // text with any web addresses turned into links
+  const rich = (el, text) => String(text).split(/(https?:\/\/[^\s),]+(?:,-[^\s),]+)*)/).forEach((part, i) => {
+    if (!(i % 2)) return el.append(part);
+    const a = add('a', 'link', el); a.href = part; a.target = '_blank'; a.rel = 'noopener';
+  });
+  add('h3', `Neighbourhoods (${city.locations.length})`);
+  city.locations.forEach(({ name, position: at, population: p, sources = {}, barriers = [] }) => {
+    const item = add('details', '');
+    add('summary', `${name}: ${p.value.toLocaleString('en-IN')} (${p.is_estimate ? 'estimate' : 'census'}${p.year ? ' ' + p.year : ''})`, item);
+    const ul = add('ul', '', item);
+    const row = text => rich(add('li', '', ul), text);
+    row(`Position: ${at.latitude}, ${at.longitude}`);
+    for (const [key, value] of Object.entries(sources)) row(`Source of ${key}: ${value}`);
+    barriers.forEach(b => row(`Barrier (${b.type.replace('_', ' ')}): ${b.name}`));
+    if (p.notes) row(`Note: ${p.notes}`);
+  });
+  const barriers = [...city.locations.flatMap(l => l.barriers), ...(city.barriers || [])];
+  list('Barriers', [...new Set(barriers.map(b => `${b.type.replace('_', ' ')}: ${b.name}`))].sort());
+  if (info.note) list('Note from the dataset', [info.note]);
+}
+showSources();
 app.redraw = () => draw($('map'), app.preview ? { ...state, lines: app.preview.lines } : state, app.view,
   { route: app.tab === 'route' && !app.preview ? app.route : null, prev: app.preview?.prev, t: app.preview?.t, pulse: app.pulse });
 // The chosen route blinks slowly (2 s cycle); it stays solid if the device asks for reduced motion.
@@ -84,11 +112,16 @@ function update() {
   const r = trip(state, +$('from').value, +$('to').value);
   app.route = { from: +$('from').value, to: +$('to').value, path: r.path };
   app.m = m;
-  const d = (now, old, unit) => `${now - old >= 0 ? '+' : ''}${(now - old).toFixed(1)} ${unit}`;
-  $('delta').textContent = app.before ? `Last change: time ${d(m.time, app.before.time, 'min')}, track ${d(m.used, app.before.used, 'km')}` : '';
+  const signed = (x, digits) => `${x >= 0 ? '+' : ''}${x.toFixed(digits)}`;
+  if (app.before) {
+    const e = effect(app.before, m);
+    $('delta').textContent = `Last change: average time ${signed(m.time - app.before.time, 2)} min, track ${signed(m.used - app.before.used, 1)} km. `
+      + (e.changed ? `${e.changed} of ${e.total} journeys changed, by ${signed(e.delta, 2)} min on average.`
+        : 'No journey time changed: no fastest trip is affected (check the station is on a line that people use).');
+  } else $('delta').textContent = '';
   app.redraw();
   const ms = performance.now() - t0;
-  $('time').textContent = m.time.toFixed(1) + ' min';
+  $('time').textContent = m.time.toFixed(2) + ' min';
   $('changes').textContent = m.changes.toFixed(2);
   $('used').textContent = `${m.used.toFixed(1)} / ${state.budget} km`;
   $('lineKm').textContent = m.lineKm.map((k, i) => `Line ${i + 1}: ${k.toFixed(1)} km`).join(' · ');
@@ -117,7 +150,7 @@ for (const id of ['from', 'to']) {
 $('from').value = state.names.indexOf('Arnala');
 $('to').value = state.names.indexOf('Mira Road E');
 
-const HELP = { move: 'Drag a station dot. The lines, routes and numbers follow it.', draw: 'Tap stations in order. Tap a station again to remove it.', river: 'Drag across the map. Tracks go round the river or need a bridge.' };
+const HELP = { move: 'Drag a station dot. The lines, routes and numbers follow it.', draw: 'Tap stations in order; tap again to remove. Drag a station to move it.', river: 'Drag across the map. Tracks go round the river or need a bridge.' };
 function setMode(mode) {
   app.mode = mode; $('modeHelp').textContent = HELP[mode];
   document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === mode));

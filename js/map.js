@@ -244,7 +244,7 @@ export function control(canvas, app) {
     if (!e.isPrimary || pinch || !drag) return;
     const screen = at(e), p = world(screen);
     if (drag.tap !== undefined) { // a tap that turns into a swipe pans the map
-      if (dist(screen, drag.start) > 10) drag = { pan: screen };
+      if (dist(screen, drag.start) > 8) drag = { s: drag.tap, from: app.state.pos[drag.tap] }; // swiping a station moves it
       return;
     }
     if (drag.river) { if (dist(p, drag.river.at(-1)) > 0.3 && drag.river.length < 500) { drag.river.push(p); app.changed(); } }

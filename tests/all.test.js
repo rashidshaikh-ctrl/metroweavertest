@@ -58,3 +58,14 @@ test('a longer walk is never a faster trip', () => {
   const at = d => trip({ ...toy, home: [[0, 0], [d, 0], [d + 20, 0]], pos: [[0, 50], [d, 0], [d + 20, 0]], lines: [[1, 2], [], []] }, 0, 2).time;
   assert.ok(at(1.21) >= at(1.2));
 });
+
+test('a drawn river slows road trips even with no metro', async () => {
+  const fs = await import('node:fs');
+  const g = await import('../js/graph.js'), m = await import('../js/metrics.js');
+  const c = JSON.parse(fs.readFileSync(new URL('../data/city-data.json', import.meta.url)));
+  const home = c.locations.map(l => g.toKm(l.position.latitude, l.position.longitude));
+  const s = { names: c.locations.map(l => l.name), pop: c.locations.map(l => l.population.value), home, pos: home.slice(), barriers: g.buildBarriers(c), rivers: [], budget: 80, lines: [[], [], []] };
+  const before = m.evaluate(s).time;
+  const after = m.evaluate({ ...s, rivers: [[[0, 12], [25, 12]]] }).time;
+  if (!(after > before)) throw new Error(`river had no effect: ${before} -> ${after}`);
+});

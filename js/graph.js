@@ -1,5 +1,5 @@
 // Geometry, barrier checks, adjacency-list graph and Dijkstra.
-export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, maxForestPad: 0.2 };
+export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2 };
 export const toKm = (lat, lng) => [(lng - 72.73) * 104.8, (19.5 - lat) * 111];
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);

@@ -122,3 +122,13 @@ h1 { display: flex; min-width: 0; }
 .credit b { font-weight: 700; color: #C2410C; } body.dark .credit b { color: #FF7A33; }
 @keyframes load { from { transform: scaleX(0); } 85%, to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { #splash .fill { animation: none; transform: scaleX(.5); } }
+
+/* Data sources panel, styled like the legend */
+.sources { flex: none; margin-top: 12px; background: var(--raised, var(--card)); border: 1px solid var(--edge); border-radius: 8px; padding: 0 12px; font-size: 12px; }
+.sources summary { font-weight: 700; padding: 10px 0; }
+#sourceList { max-height: 240px; overflow: auto; padding-bottom: 8px; }
+.sources h3 { font-size: 12px; margin: 8px 0 2px; }
+.sources ul { margin: 0; padding-left: 16px; color: var(--muted); }
+.sources li { margin-bottom: 4px; overflow-wrap: anywhere; }
+.sources a { color: var(--accent); }
+.sources details summary { font-weight: 600; padding: 4px 0; min-height: 0; }
