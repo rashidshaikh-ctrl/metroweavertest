@@ -235,3 +235,4 @@ new ResizeObserver(() => {
   if (w) app.redraw();
 }).observe($('map'));
 if (matchMedia('(max-width: 900px)').matches) document.querySelector('.legend').open = false;
+document.body.dataset.ready = '1'; // lets the loading screen close
