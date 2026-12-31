@@ -151,14 +151,5 @@ Open the live demo in Google Chrome and press **Install app**, or use the instal
 
 Push to `main`, then go to **Settings → Pages → Deploy from a branch** and choose `main` and `/ (root)`.
 
-## Limitations
-
-- Road journeys do not follow real streets.
-- The sea is not treated as a barrier to track.
-- The map cannot be edited with a keyboard.
-- Map labels can crowd on small screens.
-
----
-
 Developed by **Shaikh Rashid**
 © 2027 MetroWeaver. All rights reserved.
