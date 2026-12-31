@@ -152,4 +152,5 @@ Open the live demo in Google Chrome and press **Install app**, or use the instal
 Push to `main`, then go to **Settings → Pages → Deploy from a branch** and choose `main` and `/ (root)`.
 
 Developed by **Shaikh Rashid**
+
 © 2027 MetroWeaver. All rights reserved.
