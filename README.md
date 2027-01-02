@@ -1,11 +1,30 @@
-MetroWeaver
+# MetroWeaver
 Design 3 metro lines for Vasai-Virar and Mira-Bhayandar within a track budget.
 
-NOTE: The color theme has been changed it's a bit different from the demo video
+**Note:** the demo video is older. The colour theme and some features have changed since it was recorded.
 
 Live demo: https://rashidshaikh-ctrl.github.io/metroweavertest/
 
 Demo Video: https://drive.google.com/file/d/1LfyPBR2YOr1Mfah3Ij9nA1vH0Wx3sC55/view?usp=sharing
+
+## Features
+- Interactive 2D map of 24 neighbourhoods with population, water, forests, highway and railway. Pan, scroll or pinch to zoom.
+- Track budget from 30 to 150 km. The designer proposes 3 colour-coded lines only when you press **Auto-design**, and the lines grow on the map as it works.
+- Draw lines by hand, drag stations and draw rivers, with routes and metrics recalculated live. In Draw mode, tap a station to add or remove it, or drag to move it.
+- Fastest route between any two places using Dijkstra's algorithm, with the number of train changes.
+- Local train vs metro comparison, with station codes VR, NSP, BSR, NIG, BYR and MIRA.
+- Metrics panel: travel time, train changes, track used against budget, unserved areas and distance of each line.
+- Side-by-side comparison of saved layouts, shared online through Supabase.
+- **City data and sources** in the Map tab, read from `data/city-data.json`.
+- Light and dark modes, installable app with its own icon and loading screen.
+
+## Tech stack
+HTML, CSS, JavaScript (ES modules, no framework), Canvas, JSON, Web Worker, service worker, Supabase and GitHub Pages.
+
+## Run it locally
+Run `python -m http.server` in the project folder, then open http://localhost:8000. Opening `index.html` directly will not work.
+
+Tests (Node.js 22 or newer): `node --test tests/*.js`
 
 ## Rules of the model (edit `RULES` in `js/graph.js`)
 - Metro 33 km/h + 0.5 min per stop, 4 min first wait, 6 min per train change.
@@ -20,6 +39,7 @@ Demo Video: https://drive.google.com/file/d/1LfyPBR2YOr1Mfah3Ij9nA1vH0Wx3sC55/vi
 - Score (lower is better) = time + 2 x changes x metro share + 40 x uncovered population share.
 - Only Arnala's figure is census-based (2011); the rest are 2024 estimates.
 
+## Saved layouts
 Saved layouts are shared: every visitor can see them and add their own. "Delete my saved layouts" removes only those saved from your device. Without setup, or offline, layouts stay in the browser.
 
 ## Install as an app
@@ -29,4 +49,10 @@ Open the live site and press **Install app**. Chrome, Edge and other Chromium br
 - The Route tab compares local train and metro for the same journey. Road times are not shown there because road data is not reliable enough. There is no metro-train interchange.
 - Train journey = walk or feeder to a station + 3.5 min average wait (from the 6-8 min off-peak gap) + timetable ride + walk or feeder to the destination.
 - Six stations and slow-train times are under `railway` in `data/city-data.json`. Crowding, fares and fast trains are not modelled.
-- Trains do not affect the designer or the network score.
+- Trains do not affect the designer or the network score. The Metrics tab also shows the average time by train and how often the metro is faster (road is allowed in both averages).
+
+## Limitations
+- Most populations are estimates, and barrier shapes are approximate.
+- Speeds, waiting times and transfer times are assumptions, not official figures. Road times are rough.
+- The small local links on the map are illustrative, and the picture is stretched sideways for readability.
+- The designer is a heuristic: it finds a good layout, not a proven best one.
