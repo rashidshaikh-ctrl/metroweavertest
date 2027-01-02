@@ -137,3 +137,5 @@ h1 { display: flex; min-width: 0; }
 .options button { text-align: left; }
 .options button:disabled { opacity: .5; cursor: default; }
 .legend .rs::before { width: 9px; height: 9px; margin: 0 13px 0 4px; background: var(--ink); }
+
+.legend .wa::before { content: ''; display: inline-block; width: 18px; height: 0; border: 0; border-top: 2px dashed var(--ink); border-radius: 0; background: none; margin-right: 8px; vertical-align: middle; }

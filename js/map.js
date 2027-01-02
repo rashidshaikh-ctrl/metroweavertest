@@ -1,5 +1,5 @@
 // Canvas rendering plus pointer input: drag stations, draw lines and rivers, pan and zoom.
-import { dist, cost, track } from './graph.js';
+import { RULES, dist, cost, track } from './graph.js';
 export const LINE_COLORS = ['#F97316', '#60A5FA', '#4ADE80'];
 
 let links, linksFor; // schematic local roads, worked out once
@@ -207,6 +207,21 @@ export function draw(canvas, state, view, opts = {}) {
 
   const onLine = new Set(state.lines.flat()), boxes = [];
   boxes.push(...railBoxes);
+  // Access trip for a moved station: population centre to station, same formula as the metrics.
+  state.pos.forEach((p, i) => {
+    const home = state.home[i];
+    if (dist(home, p) < 0.05) return;
+    const t = track(home, p, state.barriers, state.rivers);
+    if (!t.pts.length) return;
+    const walk = t.km / RULES.walkKmh * 60, feeder = t.km / RULES.feederKmh * 60 + 5;
+    const min = Math.min(walk, feeder) + RULES.roadBridgeMin * (t.slow || 0), pts = t.pts.map(q => P(q));
+    g.save(); g.setLineDash([5, 4]); g.lineWidth = 2; g.strokeStyle = color('--ink');
+    g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.setLineDash([]);
+    const [x, y] = pts[0], text = `${walk <= feeder ? 'walk' : 'feeder'} ${Math.round(min)} min`;
+    g.beginPath(); g.arc(x, y, 3, 0, 7); g.fillStyle = color('--ink'); g.fill();
+    g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = color('--card');
+    g.strokeText(text, x, y + 16); g.fillText(text, x, y + 16); g.restore(); // label sits by the population point
+  });
   state.pos.forEach((p, i) => {
     if (dist(p, state.home[i]) > 0.1) stroke([state.home[i], p], color('--muted'), 2, [3, 4]);
     const [x, y] = P(p);
