@@ -53,7 +53,7 @@
           <li class="l1">Line 1</li><li class="l2">Line 2</li><li class="l3">Line 3</li>
           <li class="dot">Station</li><li class="dot lone">Not on a line</li><li class="bridge">Bridge</li>
           <li class="w">River / sea</li><li class="f">Protected forest</li><li class="h">Highway</li>
-          <li class="r">Railway</li><li class="s">Local link (illustrative)</li><li class="pop">Circle: population size</li><li class="t">Selected trip</li>
+          <li class="r">Railway</li><li class="rs">Train station</li><li class="s">Local link (illustrative)</li><li class="pop">Circle: population size</li><li class="t">Selected trip</li>
         </ul></details>
       </div>
       <div id="compareView" class="pair" hidden>
@@ -65,6 +65,8 @@
       <section data-panel="map">
         <h2>Set your budget</h2><p>Choose how much track you can build, then let the tool propose 3 lines.</p>
         <label>Track budget <b class="big"><span id="budgetValue">80</span> km</b><input id="budget" type="range" min="30" max="150" value="80"></label>
+        <label class="check"><input id="trains" type="checkbox"> Include local trains (change within 400 m)</label>
+        <p id="linkInfo"></p>
         <button id="drawOwn">Draw lines myself</button>
         <button id="design" class="primary foot">Auto-design 3 lines</button>
       </section>
@@ -81,7 +83,7 @@
           <dt>Average travel time</dt><dd id="time"></dd>
           <dt>Average train changes</dt><dd id="changes"></dd>
           <dt>Track used / budget</dt><dd id="used"></dd>
-          <dt>Trips using metro</dt><dd id="share"></dd>
+          <dt id="shareLabel">Trips using metro</dt><dd id="share"></dd>
           <dt>Areas not covered</dt><dd id="unserved"></dd>
           <dt>Network score (lower is better)</dt><dd id="score"></dd>
         </dl>

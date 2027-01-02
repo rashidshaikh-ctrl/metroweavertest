@@ -27,14 +27,19 @@ function context(state, memo = new Map()) {
   const toStation = state.home.map(h => state.pos.map(p => km(h, p)));
   const access = toStation.map((row, h) => row.map((d, s) => Math.min(d / RULES.feederKmh * 60 + 5, d / RULES.walkKmh * 60) + wet(state.home[h], state.pos[s], RULES.roadBridgeMin)));
   const delay = (a, b) => wet(a, b, RULES.bridgeMin);
-  return { graph: buildGraph(state, km, delay), km, wet, toStation, access };
+  const railAccess = state.trains && state.rail ? state.home.map(h => state.rail.pos.map(p => {
+    const d = km(h, p); return Math.min(d / RULES.feederKmh * 60 + 5, d / RULES.walkKmh * 60) + wet(h, p, RULES.roadBridgeMin);
+  })) : null;
+  const walk = (a, b) => wet(a, b, RULES.roadBridgeMin);
+  return { graph: buildGraph(state, km, delay, walk), km, wet, toStation, access, railAccess, railWait: state.rail?.wait };
 }
-const search = (c, from) => dijkstra(c.graph, c.graph.nodes.map((n, i) => c.graph.open[i] ? c.access[from][n.s] + RULES.wait : Infinity));
+const reach = (c, home, n) => (n.rail ? c.railAccess : c.access)[home][n.s];
+const search = (c, from) => dijkstra(c.graph, c.graph.nodes.map((n, i) => c.graph.open[i] ? reach(c, from, n) + (n.rail ? c.railWait : RULES.wait) : Infinity));
 const roadTime = (state, c, a, b) => a === b ? 0 : c.km(state.home[a], state.home[b]) * 1.3 / RULES.busKmh * 60 + 5 + c.wet(state.home[a], state.home[b], RULES.roadBridgeMin);
 function best(state, c, r, from, to) {
   let out = { time: roadTime(state, c, from, to), changes: 0, end: -1 };
   if (from !== to) c.graph.nodes.forEach((n, i) => {
-    const t = r.d[i] + c.access[to][n.s];
+    const t = r.d[i] + reach(c, to, n);
     if (t < out.time) out = { time: t, changes: r.changes[i], end: i };
   });
   return out;
@@ -75,7 +80,7 @@ export function evaluate(state, memo) {
   const stations = [...new Set(state.lines.filter(l => l.length > 1).flat())];
   const unserved = state.home.map((_, i) => i).filter(i => !stations.some(s => c.toStation[i][s] <= RULES.served));
   const total = pop.reduce((a, b) => a + b, 0), unservedPop = unserved.reduce((s, i) => s + pop[i], 0);
-  const m = { time: weight ? time / weight : 0, changes: riders ? changes / riders : 0, used: c.graph.used, lineKm: c.graph.lineKm, unserved, unservedPop, total, share: weight ? riders / weight : 0 };
+  const m = { links: c.graph.links, time: weight ? time / weight : 0, changes: riders ? changes / riders : 0, used: c.graph.used, lineKm: c.graph.lineKm, unserved, unservedPop, total, share: weight ? riders / weight : 0 };
   m.trips = trips;
   m.score = m.time + 2 * m.changes * m.share + 40 * unservedPop / total; // lower is better
   return m;

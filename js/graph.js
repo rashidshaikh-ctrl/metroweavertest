@@ -1,5 +1,12 @@
 // Geometry, barrier checks, adjacency-list graph and Dijkstra.
-export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2 };
+export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2, interchange: 0.4 };
+// Local trains from the data file. Average wait is half the middle of the off-peak gap.
+export function buildRail(data) {
+  if (!data?.stations?.length) return null;
+  const gap = String(data.headway_minutes.off_peak).split('-').map(Number);
+  return { codes: data.stations.map(s => s.code), pos: data.stations.map(s => toKm(s.lat, s.lng)),
+    minutes: data.segments.map(s => s.minutes), wait: gap.reduce((a, b) => a + b, 0) / gap.length / 2 };
+}
 export const toKm = (lat, lng) => [(lng - 72.73) * 104.8, (19.5 - lat) * 111];
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -11,6 +18,13 @@ function hull(points) {
   const half = list => list.reduce((h, q) => { while (h.length > 1 && turn(h.at(-2), h.at(-1), q) <= 0) h.pop(); h.push(q); return h; }, []).slice(0, -1);
   const h = [...half(p), ...half(p.slice().reverse())];
   return [...h, h[0]];
+}
+
+// Make the drawn railway pass through the real station positions.
+function throughStations(line, stations = []) {
+  if (!stations.length) return line;
+  const s = stations.map(x => toKm(x.lat, x.lng));
+  return [...line.filter(p => p[1] < s[0][1] - 1), ...s, ...line.filter(p => p[1] > s.at(-1)[1] + 1)];
 }
 
 // The data gives short sample points per locality; join them into barrier shapes.
@@ -40,7 +54,7 @@ export function buildBarriers(city) {
     { type: 'river', name: 'Vaitarna River', points: river.length ? [...river, [river.at(-1)[0] + 12, river.at(-1)[1] + 0.6]] : [] },
     { type: 'creek', name: 'Vasai Creek', points: creek.length ? [[creek[0][0] - 5, creek[0][1]], ...creek, [creek.at(-1)[0] + 7, creek.at(-1)[1] - 0.8]] : [] },
     { type: 'coast', name: 'Arabian Sea', points: coast },
-    { type: 'railway', name: 'Western Railway', points: bands(pts(raw.filter(x => x.type === 'railway')), average) },
+    { type: 'railway', name: 'Western Railway', points: throughStations(bands(pts(raw.filter(x => x.type === 'railway')), average), city.railway?.stations) },
     { type: 'highway', name: 'NH-48', points: bands(pts(raw.filter(x => x.type === 'highway')), average) },
     forest('Tungareshwar'), forest('Sanjay')
   ].filter(x => x.points.length > 1);
@@ -104,7 +118,7 @@ export function track(a, b, barriers, rivers) {
 export const cost = (a, b, barriers, rivers) => track(a, b, barriers, rivers).km;
 
 // One node per (station, line). Edges are rides along a line or changes between lines.
-export function buildGraph(state, km_ = (a, b) => cost(a, b, state.barriers, state.rivers), delay = () => 0) {
+export function buildGraph(state, km_ = (a, b) => cost(a, b, state.barriers, state.rivers), delay = () => 0, walk = () => 0) {
   const nodes = [], adj = [], at = {};
   let used = 0;
   const lineKm = state.lines.map(() => 0);
@@ -124,8 +138,31 @@ export function buildGraph(state, km_ = (a, b) => cost(a, b, state.barriers, sta
       adj[id - 1].push({ to: id, min, change: 0 });
     }
   }));
+  // Local trains (optional): fixed stations, no track budget. Line number 3.
+  const rail = state.trains && state.rail, links = [];
+  if (rail) {
+    const metro = nodes.length;
+    rail.pos.forEach((p, i) => {
+      const id = nodes.push({ s: i, l: 3, rail: true }) - 1;
+      adj.push([]);
+      if (i) {
+        const min = rail.minutes[i - 1] + delay(rail.pos[i - 1], p);
+        adj[id].push({ to: id - 1, min, change: 0 });
+        adj[id - 1].push({ to: id, min, change: 0 });
+      }
+      // change between metro and train only when the two stations are within 400 m
+      for (let m = 0; m < metro; m++) {
+        const at = state.pos[nodes[m].s], d = km_(at, p);
+        if (state.lines[nodes[m].l].length < 2 || d > RULES.interchange) continue;
+        const onFoot = d / RULES.walkKmh * 60 + walk(at, p);
+        adj[m].push({ to: id, min: onFoot + rail.wait, change: 1 });
+        adj[id].push({ to: m, min: onFoot + RULES.wait, change: 1 });
+        links.push([nodes[m].s, i]);
+      }
+    });
+  }
   // A line with a single station has no track, so trains cannot use it.
-  return { nodes, adj, used, lineKm, open: nodes.map(n => state.lines[n.l].length > 1) };
+  return { nodes, adj, used, lineKm, links, open: nodes.map(n => n.rail || state.lines[n.l].length > 1) };
 }
 
 export function dijkstra(graph, start) {

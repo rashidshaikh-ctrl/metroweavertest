@@ -986,5 +986,101 @@
         "barriers": "MBMC PLU Report & OpenStreetMap"
       }
     }
-  ]
+  ],
+  "railway": {
+    "stations": [
+      {
+        "name": "Virar",
+        "lat": 19.45531,
+        "lng": 72.81182,
+        "source_url": "https://mapcarta.com/N2630768140",
+        "accessed": "2027-01-02",
+        "code": "VR"
+      },
+      {
+        "name": "Nallasopara",
+        "lat": 19.4179,
+        "lng": 72.81857,
+        "source_url": "https://mapcarta.com/N4306437059",
+        "accessed": "2027-01-02",
+        "code": "NSP"
+      },
+      {
+        "name": "Vasai Road",
+        "lat": 19.38267,
+        "lng": 72.83203,
+        "source_url": "https://mapcarta.com/14852420",
+        "accessed": "2027-01-02",
+        "code": "BSR"
+      },
+      {
+        "name": "Naigaon",
+        "lat": 19.35109,
+        "lng": 72.84652,
+        "source_url": "https://mapcarta.com/N30518292",
+        "accessed": "2027-01-02",
+        "code": "NIG"
+      },
+      {
+        "name": "Bhayandar",
+        "lat": 19.31019,
+        "lng": 72.8527,
+        "source_url": "https://mapcarta.com/N30518297",
+        "accessed": "2027-01-02",
+        "code": "BYR"
+      },
+      {
+        "name": "Mira Road",
+        "lat": 19.2817,
+        "lng": 72.85607,
+        "source_url": "https://mapcarta.com/N5122858908",
+        "accessed": "2027-01-02",
+        "code": "MIRA"
+      }
+    ],
+    "segments": [
+      {
+        "from": "Virar",
+        "to": "Nallasopara",
+        "minutes": 6,
+        "source_url": "https://railsafar.in/mumbai-local/ladies-special",
+        "accessed": "2027-01-02"
+      },
+      {
+        "from": "Nallasopara",
+        "to": "Vasai Road",
+        "minutes": 5,
+        "source_url": "https://railsafar.in/mumbai-local/ladies-special",
+        "accessed": "2027-01-02"
+      },
+      {
+        "from": "Vasai Road",
+        "to": "Naigaon",
+        "minutes": 5,
+        "source_url": "https://railsafar.in/mumbai-local/ladies-special",
+        "accessed": "2027-01-02"
+      },
+      {
+        "from": "Naigaon",
+        "to": "Bhayandar",
+        "minutes": 6,
+        "source_url": "https://railsafar.in/mumbai-local/ladies-special",
+        "accessed": "2027-01-02"
+      },
+      {
+        "from": "Bhayandar",
+        "to": "Mira Road",
+        "minutes": 5,
+        "source_url": "https://railsafar.in/mumbai-local/ladies-special",
+        "accessed": "2027-01-02"
+      }
+    ],
+    "headway_minutes": {
+      "peak": "3-4",
+      "off_peak": "6-8",
+      "source_url": "https://mumbaimetroroute.com/mumbai-local-train/lines/western",
+      "accessed": "2027-01-02"
+    },
+    "checked_against": "https://www.ixigo.com/trains/90208"
+  }
 }

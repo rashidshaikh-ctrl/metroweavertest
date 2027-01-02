@@ -1,5 +1,5 @@
 // Main controller: loads the JSON and connects the UI to the algorithms.
-import { toKm, buildBarriers } from './graph.js';
+import { toKm, buildBarriers, buildRail } from './graph.js';
 import { evaluate, trip, effect } from './metrics.js';
 import { inside } from './graph.js';
 import { draw, fit, control, LINE_COLORS } from './map.js';
@@ -44,7 +44,7 @@ const city = await fetch('data/city-data.json').then(r => { if (!r.ok) throw new
 const home = city.locations.map(l => toKm(l.position.latitude, l.position.longitude));
 const state = app.state = {
   names: city.locations.map(l => l.name), pop: city.locations.map(l => l.population.value),
-  popNote: city.locations.map(l => `${l.population.is_estimate ? 'est.' : 'census'} ${l.population.year ?? '(year not stated)'}`), home, pos: home.slice(), barriers: buildBarriers(city), rivers: [], budget: 80, lines: [[], [], []]
+  popNote: city.locations.map(l => `${l.population.is_estimate ? 'est.' : 'census'} ${l.population.year ?? '(year not stated)'}`), home, pos: home.slice(), barriers: buildBarriers(city), rivers: [], budget: 80, lines: [[], [], []], rail: buildRail(city.railway), trains: false
 };
 
 // Data sources panel: everything shown here is read from city-data.json.
@@ -72,6 +72,16 @@ function showSources() {
   });
   const barriers = [...city.locations.flatMap(l => l.barriers), ...(city.barriers || [])];
   list('Barriers', [...new Set(barriers.map(b => `${b.type.replace('_', ' ')}: ${b.name}`))].sort());
+  if (city.railway) {
+    const rw = city.railway;
+    add('h3', 'Local train stations');
+    const ul = add('ul', '');
+    const row = text => rich(add('li', '', ul), text);
+    rw.stations.forEach(s => row(`${s.code} (${s.name}): ${s.lat}, ${s.lng}. Source: ${s.source_url} (accessed ${s.accessed})`));
+    rw.segments.forEach(s => row(`${s.from} to ${s.to}: ${s.minutes} min. Source: ${s.source_url}`));
+    row(`Train gap: ${rw.headway_minutes.peak} min peak, ${rw.headway_minutes.off_peak} min off-peak. Source: ${rw.headway_minutes.source_url}`);
+    row(`Timings compared with: ${rw.checked_against}`);
+  }
   if (info.note) list('Note from the dataset', [info.note]);
 }
 showSources();
@@ -112,6 +122,10 @@ function update() {
   const r = trip(state, +$('from').value, +$('to').value);
   app.route = { from: +$('from').value, to: +$('to').value, path: r.path };
   app.m = m;
+  const linked = [...new Set(m.links.map(([s, r]) => `${state.names[s]} ↔ ${state.rail.codes[r]}`))];
+  $('linkInfo').textContent = !state.trains ? 'Off: results count the metro and roads only.' : linked.length ? `Interchanges: ${linked.join(', ')}.`
+    : 'No interchange yet. A metro line station must be within 400 m of a train station (try dragging one closer).';
+  $('shareLabel').textContent = state.trains ? 'Trips using metro or train' : 'Trips using metro';
   const signed = (x, digits) => `${x >= 0 ? '+' : ''}${x.toFixed(digits)}`;
   if (app.before) {
     const e = effect(app.before, m);
@@ -131,10 +145,11 @@ function update() {
   $('unservedNames').textContent = (m.unserved.map(i => state.names[i]).join(', ') || 'None') + ` (about ${Math.round(m.unservedPop / 1000)}k of ${Math.round(m.total / 1000)}k people)`;
   $('score').textContent = m.score.toFixed(1);
   $('status').textContent = (m.used > state.budget ? 'Over budget. ' : '') + `Recalculated and redrawn in ${ms.toFixed(1)} ms`;
-  const steps = r.path.filter((n, i) => i && n.l !== r.path[i - 1].l).map(n => `change to Line ${n.l + 1} at ${state.names[n.s]}`);
+  const place = n => n.rail ? state.rail.codes[n.s] : state.names[n.s], service = n => n.rail ? 'local train' : `Line ${n.l + 1}`;
+  const steps = r.path.flatMap((n, i) => i && n.l !== r.path[i - 1].l ? [`change to ${service(n)} at ${place(r.path[i - 1])}`] : []);
   $('route').textContent = app.route.from === app.route.to ? 'Pick two different places.' : r.path.length
-    ? `${r.time.toFixed(0)} min, ${r.changes} change(s). Board Line ${r.path[0].l + 1} at ${state.names[r.path[0].s]}; ${steps.concat('leave at ' + state.names[r.path.at(-1).s]).join('; ')}. By road: ${r.road.toFixed(0)} min.`
-    : `${r.time.toFixed(0)} min by road, 0 changes. The metro is not faster for this trip.`;
+    ? `${r.time.toFixed(0)} min, ${r.changes} change(s). Board ${service(r.path[0])} at ${place(r.path[0])}; ${steps.concat('leave at ' + place(r.path.at(-1))).join('; ')}. By road: ${r.road.toFixed(0)} min.`
+    : `${r.time.toFixed(0)} min by road, 0 changes. ${state.trains ? 'Metro and train are' : 'The metro is'} not faster for this trip.`;
 };
 app.toggle = s => {
   const line = state.lines[+$('line').value], i = line.indexOf(s);
@@ -174,7 +189,7 @@ $('design').onclick = () => {
   if (app.kind !== 'auto' && state.lines.some(l => l.length) && !confirm('Replace your lines with a new design?')) return;
   $('design').disabled = true; $('design').textContent = 'Designing…';
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  const sent = JSON.stringify([state.pos, state.rivers, state.budget, state.lines]);
+  const sent = JSON.stringify([state.pos, state.rivers, state.budget, state.lines, state.trains]);
   const steps = { queue: [], done: false };
   let playing = false;
   const done = text => { worker.terminate(); app.preview = null; steps.queue = []; steps.done = true; app.redraw(); $('design').disabled = false; $('design').textContent = 'Auto-design 3 lines'; if (text) $('status').textContent = text; };
@@ -193,11 +208,12 @@ $('design').onclick = () => {
   let result;
   const finish = () => {
     if (!result) return; // failed: already reported
-    if (sent !== JSON.stringify([state.pos, state.rivers, state.budget, state.lines])) return done('You edited the map while designing, so the result was discarded.');
+    if (sent !== JSON.stringify([state.pos, state.rivers, state.budget, state.lines, state.trains])) return done('You edited the map while designing, so the result was discarded.');
     done(); app.snapshot(); state.lines = result; app.kind = 'auto'; setTab('design'); app.changed();
   };
   worker.postMessage(state);
 };
+$('trains').onchange = e => { app.snapshot(); state.trains = e.target.checked; app.changed(); };
 $('clear').onclick = () => { app.snapshot(); state.lines = [[], [], []]; app.kind = 'hand'; app.changed(); };
 $('undoRiver').onclick = () => { app.snapshot(); state.rivers.pop(); app.changed(); };
 $('reset').onclick = () => { app.snapshot(); state.pos = state.home.slice(); app.changed(); };
@@ -223,9 +239,10 @@ function compare() {
     ['leftMap', 'rightMap'].forEach(id => $(id).getContext('2d').clearRect(0, 0, $(id).width, $(id).height)); $('table').innerHTML = '<tr><td>Save a layout from the Metrics tab first.</td></tr>'; return; }
   const rows = [['Average travel time (min)', m => m.time.toFixed(1), m => m.time], ['Average train changes', m => m.changes.toFixed(2), m => m.changes],
     ['Track used / budget (km)', (m, l) => `${m.used.toFixed(1)} / ${l.budget}`], ['Areas not covered', m => m.unserved.length, m => m.unserved.length],
+    ['Local trains', (m, l) => l.trains ? 'on' : 'off'],
     ['Overall score (lower is better)', m => m.score.toFixed(1), m => m.score]];
   const two = ['left', 'right'].map(id => {
-    const l = app.layouts[+$(id).value], s = { ...state, ...l };
+    const l = app.layouts[+$(id).value], s = { ...state, ...l, trains: !!l.trains };
     draw($(id + 'Map'), s, fit($(id + 'Map'), s.pos), { small: true });
     return { l, m: evaluate(s) };
   });
@@ -236,8 +253,8 @@ function compare() {
 $('save').onclick = () => {
   if (!state.lines.some(l => l.length > 1)) { $('status').textContent = 'Draw or design a line before saving.'; return; }
   $('status').textContent = 'Layout saved. Open Compare to see it.';
-  const copy = structuredClone({ lines: state.lines, pos: state.pos, rivers: state.rivers, budget: state.budget });
-  app.layouts.push({ ...copy, id: uid(), name: `${app.kind}, ${state.budget} km, ${new Date().toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}` });
+  const copy = structuredClone({ lines: state.lines, pos: state.pos, rivers: state.rivers, budget: state.budget, trains: state.trains });
+  app.layouts.push({ ...copy, id: uid(), name: `${app.kind}, ${state.budget} km${state.trains ? ', trains' : ''}, ${new Date().toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}` });
   if (!store.set('mw-layouts', app.layouts)) $('status').textContent = 'Storage unavailable: layout kept for this visit only.'; $('left').replaceChildren(); $('right').replaceChildren(); listLayouts(); sync();
 };
 $('forget').onclick = async () => {

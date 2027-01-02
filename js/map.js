@@ -162,11 +162,12 @@ export function draw(canvas, state, view, opts = {}) {
     const { from, to, path } = opts.route, A = state.home[from], B = state.home[to];
     if (!path.length) stroke([A, B], color('--route'), 4, [3, 8]);
     else {
-      const ride = path.flatMap((n, i) => i && n.l === path[i - 1].l ? rides(path[i - 1].s, n.s).pts : [state.pos[n.s]]);
+      const spot = n => n.rail ? state.rail.pos[n.s] : state.pos[n.s];
+      const ride = path.flatMap((n, i) => i && n.l === path[i - 1].l && !n.rail ? rides(path[i - 1].s, n.s).pts : [spot(n)]);
       stroke(ride, color('--route'), 11);
       g.globalAlpha = opts.pulse ?? 1; stroke(ride, color('--blink'), 7); g.globalAlpha = 1;
-      stroke([A, state.pos[path[0].s]], color('--route'), 3, [2, 6]);
-      stroke([state.pos[path.at(-1).s], B], color('--route'), 3, [2, 6]);
+      stroke([A, spot(path[0])], color('--route'), 3, [2, 6]);
+      stroke([spot(path.at(-1)), B], color('--route'), 3, [2, 6]);
     }
     [[A, 'A'], [B, 'B']].forEach(([p, t]) => { const [x, y] = P(p); g.fillStyle = color('--route'); g.beginPath(); g.arc(x + 13, y + 11, 9, 0, 7); g.fill(); g.fillStyle = color('--card'); g.font = '700 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 13, y + 11); });
   }
@@ -185,7 +186,30 @@ export function draw(canvas, state, view, opts = {}) {
     g.beginPath(); g.moveTo(w - 33, 176); g.lineTo(w - 26, 196); g.lineTo(w - 33, 191); g.lineTo(w - 40, 196); g.fill(); g.fillText('N', w - 33, 172);
   }
 
+  const rail = state.rail, railBoxes = [];
+  if (rail) { // local train stations: fixed squares with their indicator codes
+    if (state.trains) state.lines.forEach(line => line.length > 1 && line.forEach(s => rail.pos.forEach(p => {
+      if (cost(state.pos[s], p, state.barriers, state.rivers) <= 0.4) stroke([state.pos[s], p], color('--ink'), 5, [2, 5]);
+    })));
+    rail.pos.forEach((p, i) => {
+      const [x, y] = P(p), r = 5 * size;
+      g.fillStyle = color('--ink'); g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      g.strokeStyle = color('--card'); g.lineWidth = 1.5; g.strokeRect(x - r, y - r, 2 * r, 2 * r);
+      if (small) return;
+      g.font = '800 10px system-ui, sans-serif';
+      const tw = g.measureText(rail.codes[i]).width + 8;
+      // put the code on the first side that does not cover a neighbourhood dot or another code
+      const sides = [[x - r - 3 - tw, y - 8], [x + r + 3, y - 8], [x - tw / 2, y - 27], [x - tw / 2, y + 11], [x - r - 25 - tw, y - 8], [x + r + 25, y - 8]];
+      const clear = ([l, t]) => !state.pos.some(q => { const [a, b] = P(q); return a > l - 8 && a < l + tw + 8 && b > t - 8 && b < t + 24; }) && !railBoxes.some(o => l < o[0] + o[2] && o[0] < l + tw && t < o[1] + o[3] && o[1] < t + 16);
+      const [bx, by] = sides.find(clear) || sides[0];
+      g.fillStyle = color('--ink'); g.fillRect(bx, by, tw, 16);
+      g.fillStyle = color('--card'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(rail.codes[i], bx + tw / 2, by + 8);
+      railBoxes.push([bx, by, tw, 16]);
+    });
+  }
+
   const onLine = new Set(state.lines.flat()), boxes = [];
+  boxes.push(...railBoxes);
   state.pos.forEach((p, i) => {
     if (dist(p, state.home[i]) > 0.1) stroke([state.home[i], p], color('--muted'), 2, [3, 4]);
     const [x, y] = P(p);
