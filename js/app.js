@@ -144,14 +144,14 @@ function update() {
   $('metroWins').textContent = Math.round(v.metroFaster * 100) + '%';
   $('status').textContent = (m.used > state.budget ? 'Over budget. ' : '') + `Recalculated and redrawn in ${ms.toFixed(1)} ms`;
 };
-// Route tab: compare the three ways; the map shows the one picked (the fastest by default).
+// Route tab: compare local train and metro; the map shows the one picked (the fastest by default).
 let picked = null;
 function showRoute() {
   const from = +$('from').value, to = +$('to').value, o = options(state, from, to), rail = state.rail;
-  const keys = ['train', 'metro', 'road'], names = { train: 'Local train', metro: 'Metro', road: 'Road' };
-  const best = keys.reduce((a, b) => o[b].time < o[a].time ? b : a, 'road');
+  const keys = ['train', 'metro'], names = { train: 'Local train', metro: 'Metro' };
+  const best = keys.reduce((a, b) => o[b].time < o[a].time ? b : a, 'metro');
   const show = picked && o[picked].time < Infinity ? picked : best;
-  app.route = { from, to, path: o[show].path };
+  app.route = o[show].time < Infinity ? { from, to, path: o[show].path } : null;
   keys.forEach(k => {
     const button = $('opt-' + k), t = o[k].time;
     button.textContent = `${names[k]}: ${t < Infinity ? Math.round(t) + ' min' : 'not available'}${k === best && from !== to ? ' (fastest)' : ''}`;
@@ -159,7 +159,7 @@ function showRoute() {
     button.setAttribute('aria-pressed', k === show);
   });
   const { train, metro } = o, place = n => state.names[n.s], min = x => Math.round(x);
-  let text = 'Road all the way.';
+  let text = 'Design or draw a metro line, or choose another pair.';
   if (from === to) text = 'Pick two different places.';
   else if (show === 'train') text = `${min(train.first.min)} min ${train.first.by} to ${rail.codes[train.i]}, ${train.wait.toFixed(1)} min wait, ${min(train.ride)} min on the train to ${rail.codes[train.j]}, then ${min(train.last.min)} min ${train.last.by}.`;
   else if (show === 'metro') {
@@ -168,7 +168,7 @@ function showRoute() {
   }
   $('route').textContent = text;
 }
-for (const k of ['train', 'metro', 'road']) $('opt-' + k).onclick = () => { picked = k; showRoute(); app.redraw(); };
+for (const k of ['train', 'metro']) $('opt-' + k).onclick = () => { picked = k; showRoute(); app.redraw(); };
 
 app.toggle = s => {
   const line = state.lines[+$('line').value], i = line.indexOf(s);

@@ -26,7 +26,7 @@ Saved layouts are shared: every visitor can see them and add their own. "Delete 
 Open the live site and press **Install app**. Chrome, Edge and other Chromium browsers can install in one click; other browsers show the steps. The site also works normally in the browser. After one online visit it opens offline; online layout sharing needs a connection.
 
 ## Local train comparison
-- The Route tab compares local train, metro and road for the same journey. There is no metro-train interchange.
+- The Route tab compares local train and metro for the same journey. Road times are not shown there because road data is not reliable enough. There is no metro-train interchange.
 - Train journey = walk or feeder to a station + 3.5 min average wait (from the 6-8 min off-peak gap) + timetable ride + walk or feeder to the destination.
 - Six stations and slow-train times are under `railway` in `data/city-data.json`. Crowding, fares and fast trains are not modelled.
 - Trains do not affect the designer or the network score.
