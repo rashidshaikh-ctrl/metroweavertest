@@ -27,5 +27,5 @@ Open the live site and press **Install app**. Chrome, Edge and other Chromium br
 
 ## Local trains (optional, off by default)
 - Six Western Railway stations and slow-train times are in `data/city-data.json` under `railway`.
-- Change between metro and train only when the two stations are within 400 m. With the original positions no neighbourhood station is that close.
+- Change between metro and train only when the two stations are within 800 m (about 11 minutes on foot). With the original positions this covers places near Vasai Road, Naigaon and Bhayandar.
 - Average train wait 3.5 min (half the middle of the 6-8 min off-peak gap). Train track does not use the budget. Crowding and fares are not modelled.

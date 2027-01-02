@@ -1,5 +1,5 @@
 // Geometry, barrier checks, adjacency-list graph and Dijkstra.
-export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2, interchange: 0.4 };
+export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2, interchange: 0.8 };
 // Local trains from the data file. Average wait is half the middle of the off-peak gap.
 export function buildRail(data) {
   if (!data?.stations?.length) return null;

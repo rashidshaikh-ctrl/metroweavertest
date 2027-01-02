@@ -124,7 +124,7 @@ function update() {
   app.m = m;
   const linked = [...new Set(m.links.map(([s, r]) => `${state.names[s]} ↔ ${state.rail.codes[r]}`))];
   $('linkInfo').textContent = !state.trains ? 'Off: results count the metro and roads only.' : linked.length ? `Interchanges: ${linked.join(', ')}.`
-    : 'No interchange yet. A metro line station must be within 400 m of a train station (try dragging one closer).';
+    : 'No interchange yet. A metro line station must be within 800 m of a train station (try dragging one closer).';
   $('shareLabel').textContent = state.trains ? 'Trips using metro or train' : 'Trips using metro';
   const signed = (x, digits) => `${x >= 0 ? '+' : ''}${x.toFixed(digits)}`;
   if (app.before) {
