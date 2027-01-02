@@ -65,8 +65,6 @@
       <section data-panel="map">
         <h2>Set your budget</h2><p>Choose how much track you can build, then let the tool propose 3 lines.</p>
         <label>Track budget <b class="big"><span id="budgetValue">80</span> km</b><input id="budget" type="range" min="30" max="150" value="80"></label>
-        <label class="check"><input id="trains" type="checkbox"> Include local trains (change within 800 m)</label>
-        <p id="linkInfo"></p>
         <button id="drawOwn">Draw lines myself</button>
         <button id="design" class="primary foot">Auto-design 3 lines</button>
       </section>
@@ -83,7 +81,9 @@
           <dt>Average travel time</dt><dd id="time"></dd>
           <dt>Average train changes</dt><dd id="changes"></dd>
           <dt>Track used / budget</dt><dd id="used"></dd>
-          <dt id="shareLabel">Trips using metro</dt><dd id="share"></dd>
+          <dt>Trips using metro</dt><dd id="share"></dd>
+          <dt>Average time with local train instead of metro</dt><dd id="trainTime"></dd>
+          <dt>Journeys where your metro beats the train</dt><dd id="metroWins"></dd>
           <dt>Areas not covered</dt><dd id="unserved"></dd>
           <dt>Network score (lower is better)</dt><dd id="score"></dd>
         </dl>
@@ -95,6 +95,7 @@
         <h2>Fastest route</h2><p>Pick two places. The route on the map updates as you edit.</p>
         <label>From (A)<select id="from"></select></label>
         <label>To (B)<select id="to"></select></label>
+        <div class="options"><button id="opt-train"></button><button id="opt-metro"></button><button id="opt-road"></button></div>
         <p id="route" class="result"></p>
       </section>
       <section data-panel="compare">

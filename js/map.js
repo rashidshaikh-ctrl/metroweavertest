@@ -1,5 +1,5 @@
 // Canvas rendering plus pointer input: drag stations, draw lines and rivers, pan and zoom.
-import { dist, cost, track, RULES } from './graph.js';
+import { dist, cost, track } from './graph.js';
 export const LINE_COLORS = ['#F97316', '#60A5FA', '#4ADE80'];
 
 let links, linksFor; // schematic local roads, worked out once
@@ -188,9 +188,6 @@ export function draw(canvas, state, view, opts = {}) {
 
   const rail = state.rail, railBoxes = [];
   if (rail) { // local train stations: fixed squares with their indicator codes
-    if (state.trains) state.lines.forEach(line => line.length > 1 && line.forEach(s => rail.pos.forEach(p => {
-      if (cost(state.pos[s], p, state.barriers, state.rivers) <= RULES.interchange) stroke([state.pos[s], p], color('--ink'), 5, [2, 5]);
-    })));
     rail.pos.forEach((p, i) => {
       const [x, y] = P(p), r = 5 * size;
       g.fillStyle = color('--ink'); g.fillRect(x - r, y - r, 2 * r, 2 * r);

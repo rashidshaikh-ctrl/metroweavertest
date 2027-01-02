@@ -1,5 +1,5 @@
 // Geometry, barrier checks, adjacency-list graph and Dijkstra.
-export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2, interchange: 0.8 };
+export const RULES = { metroKmh: 33, dwell: 0.5, wait: 4, transfer: 6, walkKmh: 4.5, feederKmh: 15, busKmh: 18, served: 2, detour: 2, bridgeMin: 2, roadBridgeMin: 5, maxForestPad: 0.2 };
 // Local trains from the data file. Average wait is half the middle of the off-peak gap.
 export function buildRail(data) {
   if (!data?.stations?.length) return null;
@@ -118,7 +118,7 @@ export function track(a, b, barriers, rivers) {
 export const cost = (a, b, barriers, rivers) => track(a, b, barriers, rivers).km;
 
 // One node per (station, line). Edges are rides along a line or changes between lines.
-export function buildGraph(state, km_ = (a, b) => cost(a, b, state.barriers, state.rivers), delay = () => 0, walk = () => 0) {
+export function buildGraph(state, km_ = (a, b) => cost(a, b, state.barriers, state.rivers), delay = () => 0) {
   const nodes = [], adj = [], at = {};
   let used = 0;
   const lineKm = state.lines.map(() => 0);
@@ -138,31 +138,8 @@ export function buildGraph(state, km_ = (a, b) => cost(a, b, state.barriers, sta
       adj[id - 1].push({ to: id, min, change: 0 });
     }
   }));
-  // Local trains (optional): fixed stations, no track budget. Line number 3.
-  const rail = state.trains && state.rail, links = [];
-  if (rail) {
-    const metro = nodes.length;
-    rail.pos.forEach((p, i) => {
-      const id = nodes.push({ s: i, l: 3, rail: true }) - 1;
-      adj.push([]);
-      if (i) {
-        const min = rail.minutes[i - 1] + delay(rail.pos[i - 1], p);
-        adj[id].push({ to: id - 1, min, change: 0 });
-        adj[id - 1].push({ to: id, min, change: 0 });
-      }
-      // change between metro and train only when the two stations are within 400 m
-      for (let m = 0; m < metro; m++) {
-        const at = state.pos[nodes[m].s], d = km_(at, p);
-        if (state.lines[nodes[m].l].length < 2 || d > RULES.interchange) continue;
-        const onFoot = d / RULES.walkKmh * 60 + walk(at, p);
-        adj[m].push({ to: id, min: onFoot + rail.wait, change: 1 });
-        adj[id].push({ to: m, min: onFoot + RULES.wait, change: 1 });
-        links.push([nodes[m].s, i]);
-      }
-    });
-  }
   // A line with a single station has no track, so trains cannot use it.
-  return { nodes, adj, used, lineKm, links, open: nodes.map(n => n.rail || state.lines[n.l].length > 1) };
+  return { nodes, adj, used, lineKm, open: nodes.map(n => state.lines[n.l].length > 1) };
 }
 
 export function dijkstra(graph, start) {

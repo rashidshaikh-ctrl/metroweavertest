@@ -133,5 +133,7 @@ h1 { display: flex; min-width: 0; }
 .sources a { color: var(--accent); }
 .sources details summary { font-weight: 600; padding: 4px 0; min-height: 0; }
 
-.check input { width: auto; margin-right: 6px; accent-color: var(--accent); }
+.options { display: grid; gap: 6px; }
+.options button { text-align: left; }
+.options button:disabled { opacity: .5; cursor: default; }
 .legend .rs::before { width: 9px; height: 9px; margin: 0 13px 0 4px; background: var(--ink); }

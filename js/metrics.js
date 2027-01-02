@@ -27,19 +27,14 @@ function context(state, memo = new Map()) {
   const toStation = state.home.map(h => state.pos.map(p => km(h, p)));
   const access = toStation.map((row, h) => row.map((d, s) => Math.min(d / RULES.feederKmh * 60 + 5, d / RULES.walkKmh * 60) + wet(state.home[h], state.pos[s], RULES.roadBridgeMin)));
   const delay = (a, b) => wet(a, b, RULES.bridgeMin);
-  const railAccess = state.trains && state.rail ? state.home.map(h => state.rail.pos.map(p => {
-    const d = km(h, p); return Math.min(d / RULES.feederKmh * 60 + 5, d / RULES.walkKmh * 60) + wet(h, p, RULES.roadBridgeMin);
-  })) : null;
-  const walk = (a, b) => wet(a, b, RULES.roadBridgeMin);
-  return { graph: buildGraph(state, km, delay, walk), km, wet, toStation, access, railAccess, railWait: state.rail?.wait };
+  return { graph: buildGraph(state, km, delay), km, wet, toStation, access };
 }
-const reach = (c, home, n) => (n.rail ? c.railAccess : c.access)[home][n.s];
-const search = (c, from) => dijkstra(c.graph, c.graph.nodes.map((n, i) => c.graph.open[i] ? reach(c, from, n) + (n.rail ? c.railWait : RULES.wait) : Infinity));
+const search = (c, from) => dijkstra(c.graph, c.graph.nodes.map((n, i) => c.graph.open[i] ? c.access[from][n.s] + RULES.wait : Infinity));
 const roadTime = (state, c, a, b) => a === b ? 0 : c.km(state.home[a], state.home[b]) * 1.3 / RULES.busKmh * 60 + 5 + c.wet(state.home[a], state.home[b], RULES.roadBridgeMin);
 function best(state, c, r, from, to) {
   let out = { time: roadTime(state, c, from, to), changes: 0, end: -1 };
   if (from !== to) c.graph.nodes.forEach((n, i) => {
-    const t = r.d[i] + reach(c, to, n);
+    const t = r.d[i] + c.access[to][n.s];
     if (t < out.time) out = { time: t, changes: r.changes[i], end: i };
   });
   return out;
@@ -80,8 +75,60 @@ export function evaluate(state, memo) {
   const stations = [...new Set(state.lines.filter(l => l.length > 1).flat())];
   const unserved = state.home.map((_, i) => i).filter(i => !stations.some(s => c.toStation[i][s] <= RULES.served));
   const total = pop.reduce((a, b) => a + b, 0), unservedPop = unserved.reduce((s, i) => s + pop[i], 0);
-  const m = { links: c.graph.links, time: weight ? time / weight : 0, changes: riders ? changes / riders : 0, used: c.graph.used, lineKm: c.graph.lineKm, unserved, unservedPop, total, share: weight ? riders / weight : 0 };
+  const m = { time: weight ? time / weight : 0, changes: riders ? changes / riders : 0, used: c.graph.used, lineKm: c.graph.lineKm, unserved, unservedPop, total, share: weight ? riders / weight : 0 };
   m.trips = trips;
   m.score = m.time + 2 * m.changes * m.share + 40 * unservedPop / total; // lower is better
   return m;
+}
+
+// Local train, door to door: reach a station (walk or feeder), wait, ride, then reach the destination.
+function trainTrip(state, c, from, to) {
+  const rail = state.rail;
+  const leg = (h, i) => {
+    const d = c.km(state.home[h], rail.pos[i]), walk = d / RULES.walkKmh * 60, feeder = d / RULES.feederKmh * 60 + 5;
+    return { min: Math.min(walk, feeder) + c.wet(state.home[h], rail.pos[i], RULES.roadBridgeMin), by: walk <= feeder ? 'walk' : 'feeder ride' };
+  };
+  const first = rail.pos.map((_, i) => leg(from, i)), last = rail.pos.map((_, i) => leg(to, i));
+  let out = { time: Infinity };
+  rail.pos.forEach((_, i) => rail.pos.forEach((_, j) => {
+    if (i === j || from === to) return;
+    let ride = 0;
+    for (let k = Math.min(i, j); k < Math.max(i, j); k++) ride += rail.minutes[k] + c.wet(rail.pos[k], rail.pos[k + 1], RULES.bridgeMin);
+    const time = first[i].min + rail.wait + ride + last[j].min;
+    if (time < out.time) out = { time, i, j, ride, wait: rail.wait, first: first[i], last: last[j] };
+  }));
+  return out;
+}
+
+// The three ways of making one journey, worked out separately.
+export function options(state, from, to) {
+  const c = context(state), r = search(c, from);
+  let metro = { time: Infinity, changes: 0, end: -1 };
+  if (from !== to) c.graph.nodes.forEach((n, i) => {
+    const t = r.d[i] + c.access[to][n.s];
+    if (t < metro.time) metro = { time: t, changes: r.changes[i], end: i };
+  });
+  metro.path = [];
+  for (let i = metro.end; i >= 0; i = r.prev[i] ?? -1) metro.path.unshift(c.graph.nodes[i]);
+  const train = state.rail ? trainTrip(state, c, from, to) : { time: Infinity };
+  train.path = [];
+  if (train.time < Infinity) for (let k = train.i, step = Math.sign(train.j - train.i); ; k += step) {
+    train.path.push({ s: k, l: 3, rail: true });
+    if (k === train.j) break;
+  }
+  return { metro, train, road: { time: roadTime(state, c, from, to), path: [] } };
+}
+
+// Across all journeys: your metro against the existing train (each may also use the road).
+export function versusTrain(state, metroTrips) {
+  const c = context(state), pop = weights(state.names, state.pop);
+  let weight = 0, time = 0, wins = 0;
+  state.home.forEach((_, a) => state.home.forEach((_, b) => {
+    const w = a === b ? 0 : pop[a] * pop[b], metro = metroTrips[a * state.home.length + b];
+    if (!w || !metro) return;
+    const t = Math.min(trainTrip(state, c, a, b).time, roadTime(state, c, a, b));
+    weight += w; time += w * t;
+    if (metro.time < t - 0.005) wins += w;
+  }));
+  return { time: weight ? time / weight : 0, metroFaster: weight ? wins / weight : 0 };
 }

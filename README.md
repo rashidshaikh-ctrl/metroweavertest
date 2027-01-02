@@ -25,7 +25,8 @@ Saved layouts are shared: every visitor can see them and add their own. "Delete 
 ## Install as an app
 Open the live site and press **Install app**. Chrome, Edge and other Chromium browsers can install in one click; other browsers show the steps. The site also works normally in the browser. After one online visit it opens offline; online layout sharing needs a connection.
 
-## Local trains (optional, off by default)
-- Six Western Railway stations and slow-train times are in `data/city-data.json` under `railway`.
-- Change between metro and train only when the two stations are within 800 m (about 11 minutes on foot). With the original positions this covers places near Vasai Road, Naigaon and Bhayandar.
-- Average train wait 3.5 min (half the middle of the 6-8 min off-peak gap). Train track does not use the budget. Crowding and fares are not modelled.
+## Local train comparison
+- The Route tab compares local train, metro and road for the same journey. There is no metro-train interchange.
+- Train journey = walk or feeder to a station + 3.5 min average wait (from the 6-8 min off-peak gap) + timetable ride + walk or feeder to the destination.
+- Six stations and slow-train times are under `railway` in `data/city-data.json`. Crowding, fares and fast trains are not modelled.
+- Trains do not affect the designer or the network score.

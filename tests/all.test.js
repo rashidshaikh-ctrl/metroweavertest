@@ -70,18 +70,15 @@ test('a drawn river slows road trips even with no metro', async () => {
   if (!(after > before)) throw new Error(`river had no effect: ${before} -> ${after}`);
 });
 
-test('metro-train interchange only within 800 m, and trains are off by default', async () => {
+test('train journey adds up, and trains do not change metro results', async () => {
   const fs = await import('node:fs');
   const g = await import('../js/graph.js'), m = await import('../js/metrics.js');
   const c = JSON.parse(fs.readFileSync(new URL('../data/city-data.json', import.meta.url)));
   const names = c.locations.map(l => l.name), home = c.locations.map(l => g.toKm(l.position.latitude, l.position.longitude));
-  const rail = g.buildRail(c.railway), a = names.indexOf('Vasai Road W'), b = names.indexOf('Vasai West');
-  const far = [names.indexOf('Arnala'), names.indexOf('Agashi')];
-  const s = { names, pop: c.locations.map(l => l.population.value), home, pos: home.slice(), barriers: g.buildBarriers(c), rivers: [], budget: 80, lines: [far, [], []], rail, trains: true };
-  if (m.evaluate(s).links.length) throw new Error('linked beyond 800 m');
-  const near = { ...s, lines: [[a, b], [], []] };
-  const pos = home.slice(); pos[a] = [rail.pos[2][0] - 0.2, rail.pos[2][1]];
-  if (m.evaluate({ ...near, pos }).links.length !== 1) throw new Error('no link within 800 m');
-  if (m.evaluate({ ...near, pos, trains: false }).links.length) throw new Error('linked while off');
-  if (!(m.evaluate({ ...s, lines: [[], [], []] }).share > 0)) throw new Error('trains not usable on their own');
+  const s = { names, pop: c.locations.map(l => l.population.value), home, pos: home.slice(), barriers: g.buildBarriers(c), rivers: [], budget: 80, lines: [[], [], []], rail: g.buildRail(c.railway) };
+  const { train, metro, road } = m.options(s, names.indexOf('Virar West'), names.indexOf('Mira Road E'));
+  const sum = train.first.min + train.wait + train.ride + train.last.min;
+  if (Math.abs(sum - train.time) > 1e-9 || train.ride !== 27) throw new Error('train time does not add up');
+  if (metro.time !== Infinity || !(road.time > 0)) throw new Error('metro or road wrong');
+  if (m.evaluate(s).time !== m.evaluate({ ...s, rail: null }).time) throw new Error('trains changed metro results');
 });
